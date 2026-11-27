@@ -1,24 +1,17 @@
-use crate::api::{
-    Keyboard,
-    Module,
-    ModuleDetector,
-    ModuleId,
-    Storage,
-    Time,
-    Ui,
-};
+use crate::api::{Keyboard, ModuleDetector, ModuleId, Storage, Time, Ui};
+use crate::modules::Modules;
 
-pub struct App<'a, const N: usize, S, U, K, T, M> {
+pub struct App<'a, S, U, K, T, M> {
     storage: S,
     ui: U,
     keyboard: K,
     time: T,
-    modules: [&'a mut dyn Module; N],
+    modules: Modules<'a>,
     module_detector: M,
-    active_module: ModuleId,
+    active_module: Option<ModuleId>,
 }
 
-impl<'a, const N: usize, S, U, K, T, M> App<'a, N, S, U, K, T, M>
+impl<'a, S, U, K, T, M> App<'a, S, U, K, T, M>
 where
     S: Storage,
     U: Ui,
@@ -27,15 +20,14 @@ where
     M: ModuleDetector,
 {
     #[must_use]
-    pub fn new(
-        mut storage: S,
+    pub const fn new(
+        storage: S,
         ui: U,
         keyboard: K,
         time: T,
         module_detector: M,
-        modules: [&'a mut dyn Module; N],
+        modules: Modules<'a>,
     ) -> Self {
-        modules[0].mount(&mut storage);
         Self {
             storage,
             ui,
@@ -43,29 +35,34 @@ where
             time,
             modules,
             module_detector,
-            active_module: ModuleId(0),
+            active_module: None,
         }
     }
 
-    fn change_module(&mut self, id: ModuleId) {
-        self.modules[self.active_module.0].unmount(&mut self.storage);
-        self.modules[id.0].mount(&mut self.storage);
-        self.active_module = id;
+    fn update_module(&mut self) {
+        let id = self.module_detector.detect();
+        if Some(id) == self.active_module {
+            return;
+        }
+        if let Some(prev_id) = self.active_module {
+            self.modules.get_mut(prev_id).unmount(&mut self.storage);
+        }
+        self.modules.get_mut(id).mount(&mut self.storage);
+        self.active_module = Some(id);
     }
 
     pub fn run(mut self) -> ! {
         loop {
-            let detected_module = self.module_detector.detect();
-            if detected_module != self.active_module {
-                self.change_module(detected_module);
-            }
             let delta = self.time.elapsed_time();
-            let module = &mut self.modules[self.active_module.0];
-            if let Some(event) = self.keyboard.poll_event() {
-                module.input(event);
+            self.update_module();
+            if let Some(id) = self.active_module {
+                let module = &mut self.modules.get_mut(id);
+                if let Some(event) = self.keyboard.poll_event() {
+                    module.input(event);
+                }
+                module.process(delta);
+                self.ui.render(&module.render());
             }
-            module.process(delta);
-            self.ui.render(module.frame_buf());
         }
     }
 }

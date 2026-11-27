@@ -1,112 +1,124 @@
-use alloc::boxed::Box;
-
-use embedded_graphics::draw_target::Cropped;
+use embedded_graphics::draw_target::DrawTarget;
+use embedded_graphics::mono_font::MonoTextStyle;
+use embedded_graphics::mono_font::ascii::FONT_8X13_BOLD;
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
-use embedded_graphics::primitives::Rectangle;
-use embedded_hal_bus::spi::{ExclusiveDevice, NoDelay};
-use esp_hal::Blocking;
-use esp_hal::delay::Delay;
-use esp_hal::gpio::{AnyPin, Level, Output, OutputConfig};
-use esp_hal::peripherals::SPI2;
-use esp_hal::spi::master::{Config as SpiConfig, Spi};
-use esp_hal::time::Rate;
-use mipidsi::interface::SpiInterface;
-use mipidsi::models::ST7735s;
-use mipidsi::options::{Orientation, Rotation};
-use mipidsi::{Builder, Display};
-use mousefood::prelude::*;
-use ratatui::Terminal;
-use ratatui::style::Style;
-use ratatui::widgets::{Block, Paragraph};
-use static_cell::StaticCell;
+use embedded_graphics::primitives::{PrimitiveStyleBuilder, Rectangle};
+use embedded_graphics::text::Text;
+use embedded_layout::prelude::*;
 
-use crate::api::{FrameBuf, Ui};
+use crate::api::{Display, Ui, Widget};
 
-const DISPLAY_BUF_LEN: usize = 512;
-
-type DisplaySpi =
-    ExclusiveDevice<Spi<'static, Blocking>, Output<'static>, NoDelay>;
-type DisplayInterface = SpiInterface<'static, DisplaySpi, Output<'static>>;
-type RawDisplay = Display<DisplayInterface, ST7735s, Output<'static>>;
-type ShiftedDisplay = Cropped<'static, RawDisplay>;
-type DisplayBackend = EmbeddedBackend<'static, ShiftedDisplay, Rgb565>;
-
-static DISPLAY_BUF: StaticCell<[u8; DISPLAY_BUF_LEN]> = StaticCell::new();
-
-pub struct SpiPins {
-    pub spi2: SPI2<'static>,
-    pub sck: AnyPin<'static>,
-    pub mosi: AnyPin<'static>,
-    pub cs: AnyPin<'static>,
-    pub dc: AnyPin<'static>,
-    pub rst: AnyPin<'static>,
+pub struct UiImpl<D> {
+    display: D,
 }
 
-pub struct UiImpl {
-    terminal: Terminal<DisplayBackend>,
-}
-
-impl UiImpl {
-    pub fn new(pins: SpiPins) -> Self {
-        let display: &'static mut RawDisplay =
-            Box::leak(Box::new(init_display(pins)));
-
-        let area = Rectangle::new(Point::new(2, 5), Size::new(160, 128));
-        let shifted: &'static mut ShiftedDisplay =
-            Box::leak(Box::new(display.cropped(&area)));
-
-        let backend =
-            EmbeddedBackend::new(shifted, EmbeddedBackendConfig::default());
-        let terminal = Terminal::new(backend).expect("terminal init failed");
-
-        Self { terminal }
+impl<D> UiImpl<D> {
+    #[must_use]
+    pub const fn new(display: D) -> Self {
+        Self { display }
     }
 }
 
-impl Ui for UiImpl {
-    fn render(&mut self, buf: FrameBuf) {
-        _ = self.terminal.draw(|frame| {
-            frame.render_widget(title_widget(&buf), frame.area());
-        });
+impl<D, FB> UiImpl<D>
+where
+    D: Display<FrameBuffer = FB>,
+    FB: DrawTarget<Color = Rgb565, Error = !>,
+{
+    fn draw_widget(&mut self, widget: &Widget) {
+        let buf = self.display.buf();
+        match widget {
+            Widget::Title(text) => {
+                let text_style =
+                    MonoTextStyle::new(&FONT_8X13_BOLD, Rgb565::BLACK);
+
+                let banner_height = 20;
+                let banner = Rectangle::new(
+                    Point::zero(),
+                    Size::new(buf.bounding_box().size.width, banner_height),
+                )
+                .into_styled(
+                    PrimitiveStyleBuilder::new()
+                        .fill_color(Rgb565::YELLOW)
+                        .stroke_color(Rgb565::BLACK)
+                        .stroke_width(1)
+                        .build(),
+                );
+
+                let _ = banner.draw(buf);
+                let _ = Text::new(text, Point::zero(), text_style)
+                    .align_to(&banner, horizontal::Center, vertical::Center)
+                    .draw(buf);
+            }
+            Widget::List {
+                pos,
+                items,
+                selected,
+            } => {
+                if items.is_empty() {
+                    return;
+                }
+
+                let normal_style =
+                    MonoTextStyle::new(&FONT_8X13_BOLD, Rgb565::BLACK);
+                let selected_style =
+                    MonoTextStyle::new(&FONT_8X13_BOLD, Rgb565::WHITE);
+
+                let item_height = 18;
+                let item_width = buf
+                    .bounding_box()
+                    .size
+                    .width
+                    .saturating_sub(pos.x.max(0) as u32 * 2);
+
+                let mut current_y = pos.y;
+                for (idx, item) in items.iter().enumerate() {
+                    let is_selected = idx == *selected;
+                    let row_rect = Rectangle::new(
+                        Point::new(pos.x, current_y),
+                        Size::new(item_width, item_height),
+                    );
+
+                    if is_selected {
+                        let _ = row_rect
+                            .into_styled(
+                                PrimitiveStyleBuilder::new()
+                                    .fill_color(Rgb565::BLUE)
+                                    .build(),
+                            )
+                            .draw(buf);
+                    }
+
+                    let style = if is_selected {
+                        selected_style
+                    } else {
+                        normal_style
+                    };
+
+                    Text::new(item, Point::zero(), style)
+                        .align_to(&row_rect, horizontal::Left, vertical::Center)
+                        .translate(Point::new(4, 0))
+                        .draw(buf);
+
+                    current_y += item_height as i32 + 2;
+                }
+            }
+        }
     }
 }
 
-fn title_widget(buf: &FrameBuf) -> Paragraph<'static> {
-    Paragraph::new(buf.title)
-        .centered()
-        .style(Style::new().red())
-        .block(Block::bordered())
-}
-
-fn init_display(pins: SpiPins) -> RawDisplay {
-    let spi = Spi::new(
-        pins.spi2,
-        SpiConfig::default().with_frequency(Rate::from_mhz(20)),
-    )
-    .expect("invalid SPI config")
-    .with_sck(pins.sck)
-    .with_mosi(pins.mosi);
-
-    let output = OutputConfig::default();
-    let cs = Output::new(pins.cs, Level::High, output);
-    let dc = Output::new(pins.dc, Level::Low, output);
-    let rst = Output::new(pins.rst, Level::High, output);
-
-    let spi_device =
-        ExclusiveDevice::new_no_delay(spi, cs).expect("SPI device init failed");
-    let buffer = DISPLAY_BUF.init([0; DISPLAY_BUF_LEN]);
-    let interface = SpiInterface::new(spi_device, dc, buffer);
-
-    let mut delay = Delay::new();
-    let mut display = Builder::new(ST7735s, interface)
-        .reset_pin(rst)
-        .display_size(128, 160)
-        .orientation(Orientation::new().rotate(Rotation::Deg90))
-        .display_offset(2, 1)
-        .init(&mut delay)
-        .expect("display init failed");
-
-    display.clear(Rgb565::BLACK).expect("display clear failed");
-    display
+impl<D, FB> Ui for UiImpl<D>
+where
+    D: Display<FrameBuffer = FB>,
+    FB: DrawTarget<Color = Rgb565, Error = !>,
+{
+    fn render(&mut self, widgets: &[Widget]) {
+        let buf = self.display.buf();
+        let bounds = buf.bounding_box();
+        buf.fill_solid(&bounds, Rgb565::WHITE);
+        for widget in widgets {
+            self.draw_widget(widget);
+        }
+        self.display.flush();
+    }
 }

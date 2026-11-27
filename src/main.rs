@@ -3,35 +3,35 @@
 
 pub mod modules;
 
+#[allow(unused)]
 mod api;
+
 mod app;
+mod display;
 mod keyboard;
 mod module_detector;
 mod storage;
 mod time;
 mod ui;
 
-extern crate alloc;
-
 use esp_hal::main;
-use panic_halt as _;
 
-use crate::api::InputEvent;
+use crate::api::Key;
 use crate::app::App;
+use crate::display::{DisplayImpl, SpiPins};
 use crate::keyboard::{KeyboardImpl, PinMatrix};
 use crate::module_detector::ModuleDetectorMock;
-use crate::modules::BaseModule;
+use crate::modules::{BaseModule, Modules};
 use crate::storage::StorageMock;
 use crate::time::TimeImpl;
-use crate::ui::{SpiPins, UiImpl};
+use crate::ui::UiImpl;
 
+extern crate panic_halt;
 esp_bootloader_esp_idf::esp_app_desc!();
 
 #[main]
 fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default());
-
-    esp_alloc::heap_allocator!(size: 64 * 1024);
 
     let spi_pins = SpiPins {
         spi2: peripherals.SPI2,
@@ -57,26 +57,33 @@ fn main() -> ! {
 
     let keymap = |x, y| {
         Some(match (x, y) {
-            (1, 0) => InputEvent::Up,
-            (1, 2) => InputEvent::Down,
-            (0, 1) => InputEvent::Left,
-            (2, 1) => InputEvent::Right,
-            (1, 1) => InputEvent::Ok,
-            (2, 0) => InputEvent::Back,
+            (1, 0) => Key::Up,
+            (1, 2) => Key::Down,
+            (0, 1) => Key::Left,
+            (2, 1) => Key::Right,
+            (1, 1) => Key::Ok,
+            (2, 0) => Key::Back,
             _ => return None,
         })
     };
 
-    let mut base_module = BaseModule::new(InputEvent::Back);
+    let mut base_module = BaseModule::new();
+
+    let modules = Modules {
+        base: &mut base_module,
+    };
+
+    let display = DisplayImpl::new(spi_pins);
+    let ui = UiImpl::new(display);
 
     let app = App::new(
         StorageMock,
-        UiImpl::new(spi_pins),
+        ui,
         KeyboardImpl::new(keyboard_pins, keymap),
         TimeImpl::new(),
         ModuleDetectorMock,
-        [&mut base_module],
+        modules,
     );
 
-    app.run();
+    app.run()
 }

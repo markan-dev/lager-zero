@@ -1,7 +1,29 @@
 use core::time::Duration;
 
+use embedded_graphics::draw_target::DrawTarget;
+use embedded_graphics::geometry::{Point, Size};
+use heapless::Vec;
+use strum::AsRefStr;
+
+pub const MAX_WIDGET_C: usize = 10;
+
+pub enum Widget<'a> {
+    Title(&'static str),
+    List {
+        pos: Point,
+        items: &'a [&'static str],
+        selected: usize,
+    },
+}
+
 #[derive(Debug, Clone, Copy)]
 pub enum InputEvent {
+    Pressed(Key),
+    Released(Key),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, AsRefStr)]
+pub enum Key {
     Up,
     Down,
     Left,
@@ -10,26 +32,10 @@ pub enum InputEvent {
     Back,
 }
 
-impl InputEvent {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Up => "Up",
-            Self::Down => "Down",
-            Self::Left => "Left",
-            Self::Right => "Right",
-            Self::Ok => "Ok",
-            Self::Back => "Back",
-        }
-    }
+#[derive(Debug, Clone, Hash, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ModuleId {
+    Base,
 }
-
-#[derive(Debug, Clone)]
-pub struct FrameBuf {
-    pub title: &'static str,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ModuleId(pub usize);
 
 pub trait Keyboard {
     #[must_use]
@@ -37,7 +43,16 @@ pub trait Keyboard {
 }
 
 pub trait Ui {
-    fn render(&mut self, buf: FrameBuf);
+    fn render(&mut self, widgets: &[Widget]);
+}
+
+pub trait Display {
+    type FrameBuffer;
+
+    #[must_use]
+    fn buf(&mut self) -> &mut Self::FrameBuffer;
+
+    fn flush(&mut self);
 }
 
 pub trait Time {
@@ -45,7 +60,6 @@ pub trait Time {
     fn elapsed_time(&mut self) -> Duration;
 }
 
-#[allow(unused)]
 pub trait Storage {
     #[must_use]
     fn read(&mut self, key: &str, buf: &mut [u8]) -> usize;
@@ -62,8 +76,7 @@ pub trait Module {
 
     fn process(&mut self, delta: Duration);
 
-    #[must_use]
-    fn frame_buf(&self) -> FrameBuf;
+    fn render(&self) -> Vec<Widget<'_>, MAX_WIDGET_C>;
 
     fn unmount(&mut self, storage: &mut dyn Storage);
 }

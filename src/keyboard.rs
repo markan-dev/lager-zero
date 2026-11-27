@@ -8,9 +8,9 @@ use esp_hal::gpio::{
     Pull,
 };
 
-use crate::api::{InputEvent, Keyboard};
+use crate::api::{InputEvent, Key, Keyboard};
 
-pub type KeyMap = fn(usize, usize) -> Option<InputEvent>;
+pub type KeyMap = fn(usize, usize) -> Option<Key>;
 
 pub struct PinMatrix<const X: usize, const Y: usize> {
     pub rows: [AnyPin<'static>; Y],
@@ -36,23 +36,30 @@ impl<const X: usize, const Y: usize> KeyboardImpl<X, Y> {
             key_states: [[false; _]; _],
         }
     }
+
+    fn scan_row(&mut self, y: usize) -> Option<InputEvent> {
+        let row = &mut self.rows[y];
+        row.set_low();
+
+        let columns = self.cols.iter().zip(&mut self.key_states[y]);
+        let event = columns.enumerate().find_map(|(x, (col, is_pressed))| {
+            let was_pressed = *is_pressed;
+            *is_pressed = col.is_low();
+
+            match (was_pressed, *is_pressed) {
+                (false, true) => (self.keymap)(x, y).map(InputEvent::Pressed),
+                (true, false) => (self.keymap)(x, y).map(InputEvent::Released),
+                _ => None,
+            }
+        });
+
+        row.set_high();
+        event
+    }
 }
 
 impl<const X: usize, const Y: usize> Keyboard for KeyboardImpl<X, Y> {
     fn poll_event(&mut self) -> Option<InputEvent> {
-        for (y, row) in self.rows.iter_mut().enumerate() {
-            row.set_low();
-            for (x, column) in self.cols.iter().enumerate() {
-                let is_pressed = &mut self.key_states[y][x];
-                let was_pressed = *is_pressed;
-                *is_pressed = column.is_low();
-                if *is_pressed && !was_pressed {
-                    row.set_high();
-                    return (self.keymap)(x, y);
-                }
-            }
-            row.set_high();
-        }
-        None
+        (0..Y).find_map(|y| self.scan_row(y))
     }
 }
