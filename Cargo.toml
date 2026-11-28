@@ -1,0 +1,58 @@
+[workspace]
+resolver = "3"
+members = ["lager", "lager-core", "lager-esp32c6"]
+
+[workspace.package]
+edition = "2024"
+readme = "README.md"
+repository = "https://codeberg.org/markan/lager"
+license = "MIT"
+keywords = ["embedded", "flipper-zero", "toys"]
+categories = ["embedded"]
+
+[workspace.dependencies]
+embedded-graphics = "0.8.2"
+embedded-hal = "1.0.0"
+embedded-hal-bus = "0.3.0"
+embedded-layout = "0.4.2"
+heapless = "0.9.4"
+lager = { path = "lager", version = "0.1.0" }
+lager-core = { path = "lager-core", version = "0.1.0" }
+mipidsi = "0.10.0"
+panic-halt = "1.0.0"
+static_cell = "2.1.1"
+strum = { version = "0.28.0", default-features = false }
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+cargo = { level = "warn", priority = -1 }
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+complexity = { level = "warn", priority = -1 }
+correctness = { level = "deny", priority = -1 }
+large_stack_frames = "deny"
+mem_forget = "deny"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+module_inception = "allow"
+multiple_crate_versions = "allow"
+nursery = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+perf = { level = "warn", priority = -1 }
+std_instead_of_core = "warn"
+style = { level = "warn", priority = -1 }
+suspicious = { level = "warn", priority = -1 }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.dev]
+opt-level = "s"
+
+[profile.release]
+opt-level = "s"
+debug = 2
+lto = "fat"
+codegen-units = 1

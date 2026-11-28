@@ -1,0 +1,23 @@
+[package]
+name = "lager-core"
+version = "0.1.0"
+edition.workspace = true
+description = "lager-core"
+readme.workspace = true
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+bench = false
+name = "lager_core"
+path = "src/lib.rs"
+test = false
+
+[dependencies]
+embedded-graphics.workspace = true
+heapless.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,27 @@
+[package]
+name = "lager"
+version = "0.1.0"
+edition.workspace = true
+description = "lager"
+readme.workspace = true
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+bench = false
+name = "lager"
+path = "src/lib.rs"
+test = false
+
+[dependencies]
+embedded-graphics.workspace = true
+embedded-hal.workspace = true
+embedded-layout.workspace = true
+heapless.workspace = true
+lager-core.workspace = true
+strum = { workspace = true, features = ["derive"] }
+
+[lints]
+workspace = true
