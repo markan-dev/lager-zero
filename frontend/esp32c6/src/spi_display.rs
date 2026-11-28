@@ -9,19 +9,17 @@ use esp_hal::gpio::{AnyPin, Level, Output, OutputConfig};
 use esp_hal::peripherals::SPI2;
 use esp_hal::spi::master::{Config as SpiConfig, Spi};
 use esp_hal::time::Rate;
+use lager::core::Display;
 use mipidsi::interface::SpiInterface;
 use mipidsi::models::ST7735s;
 use mipidsi::options::{Orientation, Rotation};
 use mipidsi::{Builder, Display as MipidsiDisplay};
 use static_cell::ConstStaticCell;
 
-use crate::api::Display;
-
 type DisplaySpi =
     ExclusiveDevice<Spi<'static, Blocking>, Output<'static>, NoDelay>;
 type DisplayInterface = SpiInterface<'static, DisplaySpi, Output<'static>>;
-type ST7735sDisplay =
-    MipidsiDisplay<DisplayInterface, ST7735s, Output<'static>>;
+type RawDisplay = MipidsiDisplay<DisplayInterface, ST7735s, Output<'static>>;
 
 const W: usize = 160;
 const H: usize = 128;
@@ -48,12 +46,12 @@ pub struct SpiPins {
     pub rst: AnyPin<'static>,
 }
 
-pub struct DisplayImpl {
-    display: ST7735sDisplay,
+pub struct ST7735sDisplay {
+    display: RawDisplay,
     buf: &'static mut FrameBuffer,
 }
 
-impl DisplayImpl {
+impl ST7735sDisplay {
     pub fn new(pins: SpiPins) -> Self {
         let spi = Spi::new(
             pins.spi2,
@@ -92,7 +90,7 @@ impl DisplayImpl {
     }
 }
 
-impl Display for DisplayImpl {
+impl Display for ST7735sDisplay {
     type FrameBuffer = FrameBuffer;
 
     fn flush(&mut self) {

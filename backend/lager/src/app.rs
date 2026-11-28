@@ -1,22 +1,23 @@
-use crate::api::{Keyboard, ModuleDetector, ModuleId, Storage, Time, Ui};
+use lager_core::{Keyboard, ModuleDetector, ModuleId, Storage, Timer, Ui};
+
 use crate::modules::Modules;
 
-pub struct App<'a, S, U, K, T, M> {
+pub struct App<'a, S, U, K, T, M, KEY, WIDGET> {
     storage: S,
     ui: U,
     keyboard: K,
-    time: T,
-    modules: Modules<'a>,
+    timer: T,
+    modules: Modules<'a, KEY, WIDGET>,
     module_detector: M,
     active_module: Option<ModuleId>,
 }
 
-impl<'a, S, U, K, T, M> App<'a, S, U, K, T, M>
+impl<'a, S, U, K, T, M, KEY, WIDGET> App<'a, S, U, K, T, M, KEY, WIDGET>
 where
     S: Storage,
-    U: Ui,
-    K: Keyboard,
-    T: Time,
+    U: Ui<Widget<'a> = WIDGET>,
+    K: Keyboard<Key = KEY>,
+    T: Timer,
     M: ModuleDetector,
 {
     #[must_use]
@@ -24,15 +25,15 @@ where
         storage: S,
         ui: U,
         keyboard: K,
-        time: T,
+        timer: T,
         module_detector: M,
-        modules: Modules<'a>,
+        modules: Modules<'a, KEY, WIDGET>,
     ) -> Self {
         Self {
             storage,
             ui,
             keyboard,
-            time,
+            timer,
             modules,
             module_detector,
             active_module: None,
@@ -53,7 +54,7 @@ where
 
     pub fn run(mut self) -> ! {
         loop {
-            let delta = self.time.elapsed_time();
+            let delta = self.timer.elapsed_time();
             self.update_module();
             if let Some(id) = self.active_module {
                 let module = &mut self.modules.get_mut(id);

@@ -6,21 +6,20 @@ use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::{PrimitiveStyleBuilder, Rectangle};
 use embedded_graphics::text::Text;
 use embedded_layout::prelude::*;
+use lager::core::{Display, Ui, Widget};
 
-use crate::api::{Display, Ui, Widget};
-
-pub struct UiImpl<D> {
+pub struct ST7735sUi<D> {
     display: D,
 }
 
-impl<D> UiImpl<D> {
+impl<D> ST7735sUi<D> {
     #[must_use]
     pub const fn new(display: D) -> Self {
         Self { display }
     }
 }
 
-impl<D, FB> UiImpl<D>
+impl<D, FB> ST7735sUi<D>
 where
     D: Display<FrameBuffer = FB>,
     FB: DrawTarget<Color = Rgb565, Error = !>,
@@ -107,12 +106,14 @@ where
     }
 }
 
-impl<D, FB> Ui for UiImpl<D>
+impl<D, FB> Ui for ST7735sUi<D>
 where
     D: Display<FrameBuffer = FB>,
     FB: DrawTarget<Color = Rgb565, Error = !>,
 {
-    fn render(&mut self, widgets: &[Widget]) {
+    type Widget<'a> = Widget<'a>;
+
+    fn render(&mut self, widgets: &[Self::Widget<'_>]) {
         let buf = self.display.buf();
         let bounds = buf.bounding_box();
         buf.fill_solid(&bounds, Rgb565::WHITE);

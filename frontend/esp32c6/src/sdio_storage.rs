@@ -1,8 +1,8 @@
-use crate::api::Storage;
+use lager::core::Storage;
 
-pub struct StorageMock;
+pub struct SdioStorage;
 
-impl Storage for StorageMock {
+impl Storage for SdioStorage {
     fn read(&mut self, _key: &str, _buf: &mut [u8]) -> usize {
         0
     }

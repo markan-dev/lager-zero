@@ -907,6 +907,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "lager"
+version = "0.1.0"
+dependencies = [
+ "embedded-graphics",
+ "embedded-hal 1.0.0",
+ "embedded-layout",
+ "heapless 0.9.4",
+ "lager-core",
+ "strum 0.28.0",
+]
+
+[[package]]
+name = "lager-core"
+version = "0.1.0"
+dependencies = [
+ "embedded-graphics",
+ "heapless 0.9.4",
+ "strum 0.28.0",
+]
+
+[[package]]
 name = "lager-zero"
 version = "0.1.0"
 dependencies = [
@@ -916,6 +937,7 @@ dependencies = [
  "esp-bootloader-esp-idf",
  "esp-hal",
  "heapless 0.9.4",
+ "lager",
  "mipidsi",
  "panic-halt",
  "static_cell",

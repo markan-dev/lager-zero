@@ -2,8 +2,7 @@ use core::time::Duration;
 
 use embedded_graphics::prelude::*;
 use heapless::Vec;
-
-use crate::api::{InputEvent, Key, MAX_WIDGET_C, Module, Storage, Widget};
+use lager_core::{InputEvent, Key, MAX_WIDGET_C, Module, Storage, Widget};
 
 const OPTIONS: [&str; 4] = ["Lager", "Zero", "in", "Rust"];
 
@@ -19,10 +18,10 @@ impl BaseModule {
     }
 }
 
-impl Module for BaseModule {
+impl<'a> Module<Key, Widget<'a>> for BaseModule {
     fn mount(&mut self, _storage: &mut dyn Storage) {}
 
-    fn input(&mut self, event: InputEvent) {
+    fn input(&mut self, event: InputEvent<Key>) {
         let InputEvent::Pressed(key) = event else {
             return;
         };
@@ -39,7 +38,7 @@ impl Module for BaseModule {
 
     fn process(&mut self, _delta: Duration) {}
 
-    fn render(&self) -> Vec<Widget<'_>, MAX_WIDGET_C> {
+    fn render(&self) -> Vec<Widget<'a>, MAX_WIDGET_C> {
         Vec::from_array([
             Widget::Title("Lager"),
             Widget::List {
