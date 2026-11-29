@@ -2,19 +2,15 @@ use lager_core::{Module, Modules};
 
 use crate::ModuleId;
 
-pub struct CommonModules<'a, K, W> {
-    pub base: &'a mut dyn Module<K, W>,
+pub struct CommonModules<'a, FB, C, K> {
+    pub base: &'a mut dyn Module<FB, C, Key = K>,
 }
 
-impl<K, W> Modules for CommonModules<'_, K, W> {
+impl<FB, C, K> Modules<FB, C> for CommonModules<'_, FB, C, K> {
     type Id = ModuleId;
     type Key = K;
-    type Widget = W;
 
-    fn get_mut(
-        &mut self,
-        id: Self::Id,
-    ) -> &mut dyn Module<Self::Key, Self::Widget> {
+    fn get_mut(&mut self, id: Self::Id) -> &mut dyn Module<FB, C, Key = K> {
         match id {
             ModuleId::Base => self.base,
         }

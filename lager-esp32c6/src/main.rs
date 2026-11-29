@@ -10,8 +10,14 @@ use embedded_graphics::pixelcolor::{Rgb565, WebColors};
 use esp_hal::main;
 use lager::core::App;
 use lager::modules::BaseModule;
-use lager::ui::{ColorPalette, EmbeddedGraphicsUi};
-use lager::{CommonModules, DeltaTimer, Key, ResistanceModuleDetector};
+use lager::{
+    ColorPalette,
+    CommonModules,
+    DeltaTimer,
+    EmbeddedGraphicsUi,
+    Key,
+    ResistanceModuleDetector,
+};
 
 use crate::esp32c6_matrix_keyboard::Esp32c6MatrixKeyboard;
 use crate::esp32c6_time::Esp32c6Time;
@@ -38,7 +44,7 @@ const COLOR_PALETTE: ColorPalette<Rgb565> = ColorPalette {
     foreground: Rgb565::CSS_BLACK,
     primary: Rgb565::CSS_BLUE,
     muted: Rgb565::CSS_GRAY,
-    accent: Rgb565::CSS_YELLOW,
+    accent: Rgb565::CSS_AQUA,
     border: Rgb565::CSS_BLACK,
     secondary: Rgb565::CSS_YELLOW,
 };
@@ -70,7 +76,7 @@ fn main() -> ! {
 
     let storage = SdioStorage;
 
-    let display = ST7735sDisplay::new(spi_pins);
+    let display = ST7735sDisplay::new(spi_pins, COLOR_PALETTE.background);
     let ui = EmbeddedGraphicsUi::new(display, COLOR_PALETTE);
 
     let keyboard = Esp32c6MatrixKeyboard::new(row_pins, col_pins, keymap);

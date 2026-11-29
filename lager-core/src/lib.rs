@@ -11,6 +11,7 @@ mod storage;
 mod time;
 mod timer;
 mod ui;
+mod widget;
 
 pub use app::*;
 pub use display::*;
@@ -23,3 +24,4 @@ pub use storage::*;
 pub use time::*;
 pub use timer::*;
 pub use ui::*;
+pub use widget::*;

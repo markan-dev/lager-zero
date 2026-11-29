@@ -922,7 +922,6 @@ dependencies = [
 name = "lager-core"
 version = "0.1.0"
 dependencies = [
- "embedded-graphics",
  "heapless 0.9.4",
 ]
 

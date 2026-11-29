@@ -13,14 +13,14 @@ where
     active_module: Option<MD::Id>,
 }
 
-impl<'a, S, U, KB, T, M, MD> App<S, U, KB, T, M, MD>
+impl<S, U, KB, T, M, MD> App<S, U, KB, T, M, MD>
 where
     S: Storage,
     U: Ui,
     KB: Keyboard,
     T: Timer,
     MD: ModuleDetector,
-    M: Modules<Id = MD::Id, Key = KB::Key, Widget = U::Widget<'a>>,
+    M: Modules<U::FrameBuffer, U::ColorPalette, Id = MD::Id, Key = KB::Key>,
     MD::Id: PartialEq + Copy,
 {
     #[must_use]
@@ -43,30 +43,30 @@ where
         }
     }
 
-    fn update_module(&mut self) {
+    fn update_module(&mut self) -> MD::Id {
         let id = self.module_detector.detect();
-        if Some(id) == self.active_module {
-            return;
+
+        if self.active_module != Some(id) {
+            if let Some(prev_id) = self.active_module.replace(id) {
+                self.modules.get_mut(prev_id).unmount(&mut self.storage);
+            }
+            self.modules.get_mut(id).mount(&mut self.storage);
         }
-        if let Some(prev_id) = self.active_module {
-            self.modules.get_mut(prev_id).unmount(&mut self.storage);
-        }
-        self.modules.get_mut(id).mount(&mut self.storage);
-        self.active_module = Some(id);
+
+        id
     }
 
     pub fn run(mut self) -> ! {
         loop {
             let delta = self.timer.elapsed_time();
-            self.update_module();
-            if let Some(id) = self.active_module {
-                let module = &mut self.modules.get_mut(id);
-                if let Some(event) = self.keyboard.poll_event() {
-                    module.input(event);
-                }
-                module.process(delta);
-                self.ui.render(&module.render());
+            let id = self.update_module();
+            let module = self.modules.get_mut(id);
+
+            if let Some(event) = self.keyboard.poll_event() {
+                module.input(event);
             }
+            module.process(delta);
+            self.ui.render(&module.render());
         }
     }
 }

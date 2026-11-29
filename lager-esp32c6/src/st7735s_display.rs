@@ -49,15 +49,16 @@ pub struct SpiPins {
 pub struct ST7735sDisplay {
     display: RawDisplay,
     buf: &'static mut FrameBuffer,
+    background_color: Rgb565,
 }
 
 impl ST7735sDisplay {
-    pub fn new(pins: SpiPins) -> Self {
+    pub fn new(pins: SpiPins, background_color: Rgb565) -> Self {
         let spi = Spi::new(
             pins.spi2,
             SpiConfig::default().with_frequency(Rate::from_mhz(60)),
         )
-        .expect("invalid SPI config")
+        .unwrap()
         .with_sck(pins.sck)
         .with_mosi(pins.mosi);
 
@@ -66,27 +67,26 @@ impl ST7735sDisplay {
         let dc = Output::new(pins.dc, Level::Low, output);
         let rst = Output::new(pins.rst, Level::High, output);
 
-        let spi_device = ExclusiveDevice::new_no_delay(spi, cs)
-            .expect("SPI device init failed");
+        let spi_device = ExclusiveDevice::new_no_delay(spi, cs).unwrap();
         let buffer = DISPLAY_BUF.take();
         let interface = SpiInterface::new(spi_device, dc, buffer);
 
         let mut delay = Delay::new();
-        let mut display = Builder::new(ST7735s, interface)
+        let display = Builder::new(ST7735s, interface)
             .reset_pin(rst)
             .display_size(Y as u16, X as u16)
             .orientation(Orientation::new().rotate(Rotation::Deg90))
             .display_offset(2, 1)
             .init(&mut delay)
-            .expect("display init failed");
-
-        display
-            .clear(Rgb565::BLACK)
-            .expect("clearing display failed");
+            .unwrap();
 
         let buf = FRAME_BUF.take();
 
-        Self { display, buf }
+        Self {
+            display,
+            buf,
+            background_color,
+        }
     }
 }
 
@@ -95,7 +95,7 @@ impl Display for ST7735sDisplay {
 
     fn flush(&mut self) {
         _ = self.buf.as_image().draw(&mut self.display);
-        self.buf.clear(Rgb565::BLACK);
+        self.buf.clear(self.background_color);
     }
 
     fn buf(&mut self) -> &mut Self::FrameBuffer {

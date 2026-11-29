@@ -16,7 +16,6 @@ path = "src/lib.rs"
 test = false
 
 [dependencies]
-embedded-graphics.workspace = true
 heapless.workspace = true
 
 [lints]

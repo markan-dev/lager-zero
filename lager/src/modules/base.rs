@@ -2,52 +2,59 @@ use core::time::Duration;
 
 use embedded_graphics::prelude::*;
 use heapless::Vec;
-use lager_core::{InputEvent, MAX_WIDGET_C, Module, Storage};
+use lager_core::{InputEvent, MAX_WIDGET_COUNT, Module, Storage, Widget};
 
-use crate::Key;
-use crate::ui::Widget;
+use crate::widgets::{ListWidget, TitleWidget};
+use crate::{ColorPalette, Key};
 
 const OPTIONS: [&str; 4] = ["Lager", "Zero", "in", "Rust"];
 
-#[derive(Default)]
+pub struct BaseModuleUi {
+    title: TitleWidget,
+    options: ListWidget,
+}
+
 pub struct BaseModule {
-    selected: usize,
+    ui: BaseModuleUi,
 }
 
 impl BaseModule {
     #[must_use]
-    pub fn new() -> Self {
-        Self::default()
+    pub const fn new() -> Self {
+        Self {
+            ui: BaseModuleUi {
+                title: TitleWidget::new("Lager", 20),
+                options: ListWidget::new(&OPTIONS, Point::new(5, 25), 5, 0),
+            },
+        }
     }
 }
 
-impl<'a> Module<Key, Widget<'a>> for BaseModule {
+impl Default for BaseModule {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<FB, C> Module<FB, ColorPalette<C>> for BaseModule
+where
+    FB: DrawTarget<Color = C, Error = !>,
+    C: PixelColor,
+{
+    type Key = Key;
+
     fn mount(&mut self, _storage: &mut dyn Storage) {}
 
     fn input(&mut self, event: InputEvent<Key>) {
-        let offset = match event {
-            InputEvent::Pressed(Key::Up) => -1,
-            InputEvent::Pressed(Key::Down) => 1,
-            _ => return,
-        };
-        self.selected = self
-            .selected
-            .saturating_add_signed(offset)
-            .min(OPTIONS.len().saturating_sub(1));
+        self.ui.options.input(event);
     }
 
     fn process(&mut self, _delta: Duration) {}
 
-    fn render(&self) -> Vec<Widget<'a>, MAX_WIDGET_C> {
-        [
-            Widget::Title("Lager"),
-            Widget::List {
-                pos: Point::new(5, 20),
-                items: &OPTIONS,
-                selected: self.selected,
-            },
-        ]
-        .into()
+    fn render(
+        &self,
+    ) -> Vec<&dyn Widget<FB, ColorPalette<C>>, MAX_WIDGET_COUNT> {
+        Vec::from_array([&self.ui.title, &self.ui.options])
     }
 
     fn unmount(&mut self, _storage: &mut dyn Storage) {}

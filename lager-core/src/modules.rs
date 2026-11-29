@@ -1,13 +1,12 @@
 use crate::Module;
 
-pub trait Modules {
+pub trait Modules<FB, C> {
     type Id;
     type Key;
-    type Widget;
 
     #[must_use]
     fn get_mut(
         &mut self,
         id: Self::Id,
-    ) -> &mut dyn Module<Self::Key, Self::Widget>;
+    ) -> &mut dyn Module<FB, C, Key = Self::Key>;
 }

@@ -27,7 +27,7 @@ where
         let columns = self.col_pins.iter_mut().zip(&mut self.key_states[y]);
         let event = columns.enumerate().find_map(|(x, (col, is_pressed))| {
             let was_pressed = *is_pressed;
-            *is_pressed = col.is_low().unwrap_or(false);
+            *is_pressed = col.is_low().unwrap_or_default();
 
             match (was_pressed, *is_pressed) {
                 (false, true) => Some(InputEvent::Pressed((x, y))),
