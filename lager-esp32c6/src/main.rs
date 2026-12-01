@@ -19,7 +19,7 @@ use lager::{
     ResistanceModuleDetector,
 };
 
-use crate::esp32c6_matrix_keyboard::Esp32c6MatrixKeyboard;
+use crate::esp32c6_matrix_keyboard::init_keyboard;
 use crate::esp32c6_time::Esp32c6Time;
 use crate::sdio_storage::SdioStorage;
 use crate::st7735s_display::{ST7735sDisplay, SpiPins};
@@ -79,7 +79,7 @@ fn main() -> ! {
     let display = ST7735sDisplay::new(spi_pins, COLOR_PALETTE.background);
     let ui = EmbeddedGraphicsUi::new(display, COLOR_PALETTE);
 
-    let keyboard = Esp32c6MatrixKeyboard::new(row_pins, col_pins, keymap);
+    let keyboard = init_keyboard(row_pins, col_pins, keymap);
 
     let timer = DeltaTimer::new(Esp32c6Time);
 
