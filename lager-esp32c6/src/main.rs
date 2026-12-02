@@ -75,14 +75,10 @@ fn main() -> ! {
     ];
 
     let storage = SdioStorage;
-
     let display = ST7735sDisplay::new(spi_pins, COLOR_PALETTE.background);
     let ui = EmbeddedGraphicsUi::new(display, COLOR_PALETTE);
-
     let keyboard = init_keyboard(row_pins, col_pins, keymap);
-
     let timer = DeltaTimer::new(Esp32c6Time);
-
     let module_detector = ResistanceModuleDetector;
 
     let mut base_module = BaseModule::new();
