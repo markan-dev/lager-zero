@@ -15,7 +15,7 @@ use esp_hal::gpio::{
 use esp_hal::peripherals::SPI2;
 use esp_hal::spi::master::{Config as SpiConfig, Spi};
 use esp_hal::time::{Instant, Rate};
-use lager::modules::LedModule;
+use lager::modules::{BaseModule, LedModule};
 use lager::{Key, ModuleId, Time};
 use lager_drivers::{
     ButtonModuleDetector,
@@ -115,16 +115,24 @@ pub fn init_display(
     SpiDisplay::new(display, frame_buf, background_color)
 }
 
-pub fn init_module_detector<'a>(
-    input_pin: AnyPin<'a>,
-    output_pin: AnyPin<'a>,
-) -> ButtonModuleDetector<Input<'a>, ModuleId> {
-    Output::new(output_pin, Level::High, OutputConfig::default());
+pub struct ModuleDetectorPins<'a> {
+    pub input: AnyPin<'a>,
+    pub output: AnyPin<'a>,
+}
+
+pub fn init_module_detector(
+    pins: ModuleDetectorPins<'_>,
+) -> ButtonModuleDetector<Input<'_>, ModuleId> {
+    Output::new(pins.output, Level::High, OutputConfig::default());
 
     let in_cfg = InputConfig::default().with_pull(Pull::Down);
-    let input_pin = Input::new(input_pin, in_cfg);
+    let input_pin = Input::new(pins.input, in_cfg);
 
     ButtonModuleDetector::<_, ModuleId>::new(input_pin)
+}
+
+pub fn init_base_module() -> BaseModule {
+    BaseModule::new()
 }
 
 pub fn init_led_module(led_pins: [AnyPin<'_>; 3]) -> LedModule<Output<'_>> {

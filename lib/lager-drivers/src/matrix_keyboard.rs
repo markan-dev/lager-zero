@@ -35,7 +35,7 @@ where
         let columns = self.col_pins.iter_mut().zip(&mut self.key_states[y]);
         let event = columns.enumerate().find_map(|(x, (col, is_pressed))| {
             let was_pressed = *is_pressed;
-            *is_pressed = col.is_high().unwrap_or_default();
+            *is_pressed = col.is_high().unwrap_or(false);
 
             let key = (self.keymap)((x, y))?;
             match (was_pressed, *is_pressed) {

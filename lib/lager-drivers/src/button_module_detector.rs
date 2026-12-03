@@ -30,7 +30,7 @@ where
     type Id = ID;
 
     fn detect(&mut self) -> Self::Id {
-        let is_high = self.input_pin.is_high().unwrap_or_default();
+        let is_high = self.input_pin.is_high().unwrap_or(false);
         if is_high && !self.was_high {
             let count = ID::iter().count();
             self.current_module = (self.current_module + 1) % count;
