@@ -15,14 +15,15 @@ use esp_hal::gpio::{
 use esp_hal::peripherals::SPI2;
 use esp_hal::spi::master::{Config as SpiConfig, Spi};
 use esp_hal::time::{Instant, Rate};
-use lager::drivers::{
+use lager::modules::LedModule;
+use lager::{Key, ModuleId, Time};
+use lager_drivers::{
     ButtonModuleDetector,
     KeyMap,
     MatrixKeyboard,
     SpiDisplay,
+    SpiStorage,
 };
-use lager::modules::LedModule;
-use lager::{Key, ModuleId, Time};
 use mipidsi::Builder;
 use mipidsi::interface::SpiInterface;
 use mipidsi::models::ST7735s;
@@ -45,6 +46,10 @@ impl Time for Esp32c6Time {
     fn now_micros(&self) -> u64 {
         Instant::now().duration_since_epoch().as_micros()
     }
+}
+
+pub const fn init_storage() -> SpiStorage {
+    SpiStorage
 }
 
 pub fn init_keyboard<'a, const X: usize, const Y: usize>(

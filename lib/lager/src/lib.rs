@@ -1,8 +1,7 @@
-#![no_std]
+#![cfg_attr(not(test), no_std)]
 
 pub use lager_core::App;
 
-pub mod drivers;
 pub mod modules;
 pub mod widgets;
 

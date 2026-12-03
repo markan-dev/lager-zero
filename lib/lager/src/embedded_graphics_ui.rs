@@ -1,13 +1,4 @@
-use lager_core::{Ui, Widget};
-
-pub trait Display {
-    type FrameBuffer;
-
-    #[must_use]
-    fn buf(&mut self) -> &mut Self::FrameBuffer;
-
-    fn flush(&mut self);
-}
+use lager_core::{Display, Ui, Widget};
 
 pub struct EmbeddedGraphicsUi<D, CP> {
     display: D,

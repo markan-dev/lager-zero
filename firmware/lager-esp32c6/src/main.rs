@@ -5,7 +5,6 @@ mod init;
 
 use embedded_graphics::pixelcolor::{Rgb565, WebColors};
 use esp_hal::main;
-use lager::drivers::SpiStorage;
 use lager::modules::BaseModule;
 use lager::{
     App,
@@ -23,6 +22,7 @@ use crate::init::{
     init_keyboard,
     init_led_module,
     init_module_detector,
+    init_storage,
 };
 
 extern crate panic_halt;
@@ -84,7 +84,7 @@ fn main() -> ! {
         peripherals.GPIO20.into(),
     ];
 
-    let storage = SpiStorage;
+    let storage = init_storage();
     let display = init_display(spi_pins, COLOR_PALETTE.background);
     let ui = EmbeddedGraphicsUi::new(display, COLOR_PALETTE);
     let keyboard = init_keyboard(row_pins, col_pins, keymap);

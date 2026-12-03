@@ -1,11 +1,10 @@
 use embedded_graphics::prelude::*;
 use embedded_graphics_framebuf::FrameBuf;
 use embedded_hal::digital::OutputPin;
+use lager_core::Display;
 use mipidsi::Display as MipidsiDisplay;
 use mipidsi::interface::{Interface, InterfacePixelFormat};
 use mipidsi::models::Model;
-
-use crate::Display;
 
 pub struct SpiDisplay<DI, M, RST, const N: usize>
 where

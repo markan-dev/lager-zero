@@ -1,3 +1,5 @@
+#![cfg_attr(not(test), no_std)]
+
 mod button_module_detector;
 mod matrix_keyboard;
 mod spi_display;

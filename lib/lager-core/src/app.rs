@@ -56,17 +56,21 @@ where
         id
     }
 
+    pub fn step(&mut self) {
+        let delta = self.timer.elapsed_time();
+        let id = self.update_module();
+        let module = self.modules.get_mut(id);
+
+        if let Some(event) = self.keyboard.poll_event() {
+            module.input(event);
+        }
+        module.process(delta);
+        self.ui.render(&module.render());
+    }
+
     pub fn run(mut self) -> ! {
         loop {
-            let delta = self.timer.elapsed_time();
-            let id = self.update_module();
-            let module = self.modules.get_mut(id);
-
-            if let Some(event) = self.keyboard.poll_event() {
-                module.input(event);
-            }
-            module.process(delta);
-            self.ui.render(&module.render());
+            self.step();
         }
     }
 }

@@ -1,11 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["lager", "lager-core", "lager-esp32c6"]
+members = ["lager", "lager-core", "lager-drivers"]
 
 [workspace.package]
 edition = "2024"
-readme = "README.md"
-repository = "https://codeberg.org/markan/lager"
+readme = "../README.md"
+repository = "https://codeberg.org/markan/lager-zero"
 license = "MIT"
 keywords = ["embedded", "flipper-zero", "toys"]
 categories = ["embedded"]
@@ -14,14 +14,10 @@ categories = ["embedded"]
 embedded-graphics = "0.8.2"
 embedded-graphics-framebuf = "0.5.0"
 embedded-hal = "1.0.0"
-embedded-hal-bus = "0.3.0"
 embedded-layout = "0.4.2"
 heapless = "0.9.4"
-lager = { path = "lager", version = "0.1.0" }
 lager-core = { path = "lager-core", version = "0.1.0" }
 mipidsi = "0.10.0"
-panic-halt = "1.0.0"
-static_cell = "2.1.1"
 strum = { version = "0.28.0", default-features = false }
 
 [workspace.lints.clippy]
@@ -48,12 +44,3 @@ suspicious = { level = "warn", priority = -1 }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
-
-[profile.dev]
-opt-level = "s"
-
-[profile.release]
-opt-level = "s"
-debug = 2
-lto = "fat"
-codegen-units = 1
