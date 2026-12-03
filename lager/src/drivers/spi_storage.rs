@@ -1,8 +1,8 @@
-use lager::core::Storage;
+use lager_core::Storage;
 
-pub struct SdioStorage;
+pub struct SpiStorage;
 
-impl Storage for SdioStorage {
+impl Storage for SpiStorage {
     fn read(&mut self, _key: &str, _buf: &mut [u8]) -> usize {
         0
     }

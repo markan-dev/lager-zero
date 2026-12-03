@@ -18,6 +18,10 @@ impl TitleWidget {
     pub const fn new(title: &'static str, height: u32) -> Self {
         Self { title, height }
     }
+
+    pub const fn set(&mut self, title: &'static str) {
+        self.title = title;
+    }
 }
 
 impl<FB, C> Widget<FB, ColorPalette<C>> for TitleWidget

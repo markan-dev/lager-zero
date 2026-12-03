@@ -1,6 +1,10 @@
 use core::time::Duration;
 
-use lager_core::{Time, Timer};
+use lager_core::Timer;
+
+pub trait Time {
+    fn now_micros(&self) -> u64;
+}
 
 #[derive(Debug, Clone)]
 pub struct DeltaTimer<T> {

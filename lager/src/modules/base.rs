@@ -7,11 +7,11 @@ use lager_core::{InputEvent, MAX_WIDGET_COUNT, Module, Storage, Widget};
 use crate::widgets::{ListWidget, TitleWidget};
 use crate::{ColorPalette, Key};
 
-const OPTIONS: [&str; 4] = ["Lager", "Zero", "in", "Rust"];
+const LIST_ITEMS: [&str; 4] = ["LAGER", "ZERO", "IN", "RUST"];
 
 pub struct BaseModuleUi {
     title: TitleWidget,
-    options: ListWidget,
+    options: ListWidget<4, 8>,
 }
 
 pub struct BaseModule {
@@ -20,11 +20,17 @@ pub struct BaseModule {
 
 impl BaseModule {
     #[must_use]
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             ui: BaseModuleUi {
-                title: TitleWidget::new("Lager", 20),
-                options: ListWidget::new(&OPTIONS, Point::new(5, 25), 5, 0),
+                title: TitleWidget::new("Base Module", 20),
+                options: ListWidget::new(
+                    &LIST_ITEMS,
+                    None,
+                    Point::new(5, 25),
+                    5,
+                    0,
+                ),
             },
         }
     }

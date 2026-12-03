@@ -1,32 +1,31 @@
-use embedded_graphics::prelude::*;
-use lager_core::{Display, Ui, Widget};
+use lager_core::{Ui, Widget};
 
-use crate::ColorPalette;
+pub trait Display {
+    type FrameBuffer;
 
-pub struct EmbeddedGraphicsUi<D, C>
-where
-    C: PixelColor,
-{
-    display: D,
-    palette: ColorPalette<C>,
+    #[must_use]
+    fn buf(&mut self) -> &mut Self::FrameBuffer;
+
+    fn flush(&mut self);
 }
 
-impl<D, C> EmbeddedGraphicsUi<D, C>
-where
-    C: PixelColor,
-{
+pub struct EmbeddedGraphicsUi<D, CP> {
+    display: D,
+    palette: CP,
+}
+
+impl<D, CP> EmbeddedGraphicsUi<D, CP> {
     #[must_use]
-    pub const fn new(display: D, palette: ColorPalette<C>) -> Self {
+    pub const fn new(display: D, palette: CP) -> Self {
         Self { display, palette }
     }
 }
 
-impl<D, FB, C> Ui for EmbeddedGraphicsUi<D, C>
+impl<D, FB, CP> Ui for EmbeddedGraphicsUi<D, CP>
 where
-    C: PixelColor,
     D: Display<FrameBuffer = FB>,
 {
-    type ColorPalette = ColorPalette<C>;
+    type ColorPalette = CP;
     type FrameBuffer = FB;
 
     fn render(

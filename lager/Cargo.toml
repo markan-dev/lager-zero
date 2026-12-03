@@ -17,10 +17,14 @@ test = false
 
 [dependencies]
 embedded-graphics.workspace = true
+embedded-graphics-framebuf.workspace = true
 embedded-hal.workspace = true
+embedded-hal-bus.workspace = true
 embedded-layout.workspace = true
 heapless.workspace = true
 lager-core.workspace = true
+mipidsi.workspace = true
+static_cell.workspace = true
 strum = { workspace = true, features = ["derive"] }
 
 [lints]

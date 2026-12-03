@@ -1,28 +1,29 @@
 #![no_std]
 #![no_main]
 
-mod esp32c6_matrix_keyboard;
-mod esp32c6_time;
-mod sdio_storage;
-mod st7735s_display;
+mod init;
 
 use embedded_graphics::pixelcolor::{Rgb565, WebColors};
 use esp_hal::main;
-use lager::core::App;
+use lager::drivers::SpiStorage;
 use lager::modules::BaseModule;
 use lager::{
+    App,
     ColorPalette,
     CommonModules,
     DeltaTimer,
     EmbeddedGraphicsUi,
     Key,
-    ResistanceModuleDetector,
 };
 
-use crate::esp32c6_matrix_keyboard::init_keyboard;
-use crate::esp32c6_time::Esp32c6Time;
-use crate::sdio_storage::SdioStorage;
-use crate::st7735s_display::{ST7735sDisplay, SpiPins};
+use crate::init::{
+    DisplayPins,
+    Esp32c6Time,
+    init_display,
+    init_keyboard,
+    init_led_module,
+    init_module_detector,
+};
 
 extern crate panic_halt;
 esp_bootloader_esp_idf::esp_app_desc!();
@@ -53,7 +54,7 @@ const COLOR_PALETTE: ColorPalette<Rgb565> = ColorPalette {
 fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default());
 
-    let spi_pins = SpiPins {
+    let spi_pins = DisplayPins {
         spi2: peripherals.SPI2,
         sck: peripherals.GPIO6.into(),
         mosi: peripherals.GPIO7.into(),
@@ -74,17 +75,29 @@ fn main() -> ! {
         peripherals.GPIO23.into(),
     ];
 
-    let storage = SdioStorage;
-    let display = ST7735sDisplay::new(spi_pins, COLOR_PALETTE.background);
+    let md_output_pin = peripherals.GPIO4.into();
+    let md_input_pin = peripherals.GPIO5.into();
+
+    let led_pins = [
+        peripherals.GPIO18.into(),
+        peripherals.GPIO19.into(),
+        peripherals.GPIO20.into(),
+    ];
+
+    let storage = SpiStorage;
+    let display = init_display(spi_pins, COLOR_PALETTE.background);
     let ui = EmbeddedGraphicsUi::new(display, COLOR_PALETTE);
     let keyboard = init_keyboard(row_pins, col_pins, keymap);
     let timer = DeltaTimer::new(Esp32c6Time);
-    let module_detector = ResistanceModuleDetector;
+
+    let module_detector = init_module_detector(md_output_pin, md_input_pin);
 
     let mut base_module = BaseModule::new();
+    let mut led_module = init_led_module(led_pins);
 
     let modules = CommonModules {
         base: &mut base_module,
+        led: &mut led_module,
     };
 
     let app = App::new(storage, ui, keyboard, timer, module_detector, modules);

@@ -4,28 +4,45 @@ use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::{PrimitiveStyleBuilder, Rectangle};
 use embedded_graphics::text::Text;
 use embedded_layout::prelude::*;
+use heapless::{String, Vec};
 use lager_core::{InputEvent, Widget};
 
 use crate::{ColorPalette, Key};
 
-pub struct ListWidget {
-    items: &'static [&'static str],
+pub struct ListWidget<const N: usize, const CAP: usize> {
+    items: Vec<String<CAP>, N>,
+    labels: Vec<String<CAP>, N>,
     pos: Point,
     gap: u32,
     hovered: usize,
     active: bool,
 }
 
-impl ListWidget {
+impl<const N: usize, const CAP: usize> ListWidget<N, CAP> {
     #[must_use]
-    pub const fn new(
-        items: &'static [&'static str],
+    pub fn new(
+        items: &[&str],
+        labels: Option<&[&str]>,
         pos: Point,
         gap: u32,
         hovered: usize,
     ) -> Self {
+        let items = items
+            .iter()
+            .copied()
+            .map(String::try_from)
+            .map(Result::unwrap_or_default)
+            .collect();
+        let labels = labels
+            .unwrap_or_default()
+            .iter()
+            .copied()
+            .map(String::try_from)
+            .map(Result::unwrap_or_default)
+            .collect();
         Self {
             items,
+            labels,
             pos,
             gap,
             hovered,
@@ -33,7 +50,45 @@ impl ListWidget {
         }
     }
 
-    pub const fn input(&mut self, event: InputEvent<Key>) {
+    #[must_use]
+    pub const fn active(&self) -> bool {
+        self.active
+    }
+
+    #[must_use]
+    pub const fn hovered(&self) -> usize {
+        self.hovered
+    }
+
+    pub fn items(&self) -> impl Iterator<Item = &str> {
+        self.items.iter().map(String::as_str)
+    }
+
+    pub fn labels(&self) -> impl Iterator<Item = &str> {
+        self.labels.iter().map(String::as_str)
+    }
+
+    pub fn set_item(&mut self, index: usize, value: &str) {
+        if let Some(item) = self.items.get_mut(index) {
+            *item = value.try_into().unwrap_or_default();
+        }
+    }
+
+    pub fn set_label(&mut self, index: usize, value: &str) {
+        if let Some(label) = self.labels.get_mut(index) {
+            *label = value.try_into().unwrap_or_default();
+        }
+    }
+
+    pub fn item(&mut self, index: usize) -> Option<&str> {
+        self.items.get(index).map(String::as_str)
+    }
+
+    pub fn label(&mut self, index: usize) -> Option<&str> {
+        self.labels.get(index).map(String::as_str)
+    }
+
+    pub fn input(&mut self, event: InputEvent<Key>) {
         let len = self.items.len();
         match event {
             InputEvent::Pressed(Key::Up) => {
@@ -49,7 +104,8 @@ impl ListWidget {
     }
 }
 
-impl<FB, C> Widget<FB, ColorPalette<C>> for ListWidget
+impl<FB, C, const N: usize, const CAP: usize> Widget<FB, ColorPalette<C>>
+    for ListWidget<N, CAP>
 where
     FB: DrawTarget<Color = C, Error = !>,
     C: PixelColor,
@@ -67,8 +123,8 @@ where
             .saturating_sub(self.pos.x.max(0) as u32 * 2);
 
         let mut current_y = self.pos.y;
-        for (idx, item) in self.items.iter().enumerate() {
-            let is_selected = idx == self.hovered;
+        for (i, item) in self.items.iter().enumerate() {
+            let is_selected = i == self.hovered;
 
             let (fill_color, stroke_color, fg_color) =
                 match (is_selected, self.active) {
@@ -97,8 +153,15 @@ where
 
             Text::new(item, Point::zero(), style)
                 .align_to(&row_rect, horizontal::Left, vertical::Center)
-                .translate(Point::new(4, 0))
+                .translate(Point::new(self.gap as i32, 0))
                 .draw(buf);
+
+            if let Some(label) = self.labels.get(i) {
+                Text::new(label, Point::zero(), style)
+                    .align_to(&row_rect, horizontal::Right, vertical::Center)
+                    .translate(Point::new(-(self.gap as i32), 0))
+                    .draw(buf);
+            }
 
             current_y += (item_height + self.gap) as i32;
         }

@@ -30,12 +30,12 @@ where
 
     fn scan_row(&mut self, y: usize) -> Option<InputEvent<K>> {
         let row = &mut self.row_pins[y];
-        let _ = row.set_low();
+        let _ = row.set_high();
 
         let columns = self.col_pins.iter_mut().zip(&mut self.key_states[y]);
         let event = columns.enumerate().find_map(|(x, (col, is_pressed))| {
             let was_pressed = *is_pressed;
-            *is_pressed = col.is_low().unwrap_or_default();
+            *is_pressed = col.is_high().unwrap_or_default();
 
             let key = (self.keymap)((x, y))?;
             match (was_pressed, *is_pressed) {
@@ -45,7 +45,7 @@ where
             }
         });
 
-        let _ = row.set_high();
+        let _ = row.set_low();
         event
     }
 }

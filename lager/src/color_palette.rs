@@ -1,9 +1,4 @@
-use embedded_graphics::pixelcolor::PixelColor;
-
-pub struct ColorPalette<C>
-where
-    C: PixelColor,
-{
+pub struct ColorPalette<C> {
     pub background: C,
     pub foreground: C,
     pub primary: C,
