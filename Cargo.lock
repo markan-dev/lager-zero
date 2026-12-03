@@ -932,12 +932,10 @@ dependencies = [
  "embedded-graphics",
  "embedded-graphics-framebuf",
  "embedded-hal 1.0.0",
- "embedded-hal-bus",
  "embedded-layout",
  "heapless 0.9.4",
  "lager-core",
  "mipidsi",
- "static_cell",
  "strum 0.28.0",
 ]
 
@@ -953,6 +951,7 @@ name = "lager-esp32c6"
 version = "0.1.0"
 dependencies = [
  "embedded-graphics",
+ "embedded-graphics-framebuf",
  "embedded-hal-bus",
  "esp-bootloader-esp-idf",
  "esp-hal",

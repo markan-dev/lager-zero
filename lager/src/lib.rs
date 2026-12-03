@@ -3,7 +3,6 @@
 pub use lager_core::App;
 
 pub mod drivers;
-pub mod hardware;
 pub mod modules;
 pub mod widgets;
 

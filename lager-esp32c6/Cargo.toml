@@ -17,6 +17,7 @@ test = false
 
 [dependencies]
 embedded-graphics.workspace = true
+embedded-graphics-framebuf.workspace = true
 embedded-hal-bus.workspace = true
 esp-bootloader-esp-idf = { version = "0.6.0", features = ["esp32c6"] }
 esp-hal = { version = "~1.2.2", features = ["esp32c6", "unstable"] }

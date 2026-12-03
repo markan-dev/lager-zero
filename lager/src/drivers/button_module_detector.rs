@@ -8,7 +8,7 @@ pub struct ButtonModuleDetector<I, ID> {
     input_pin: I,
     was_high: bool,
     current_module: usize,
-    phantom: PhantomData<ID>,
+    _id: PhantomData<ID>,
 }
 
 impl<I, ID> ButtonModuleDetector<I, ID> {
@@ -17,7 +17,7 @@ impl<I, ID> ButtonModuleDetector<I, ID> {
             input_pin,
             was_high: false,
             current_module: 0,
-            phantom: PhantomData,
+            _id: PhantomData,
         }
     }
 }
@@ -32,8 +32,8 @@ where
     fn detect(&mut self) -> Self::Id {
         let is_high = self.input_pin.is_high().unwrap_or_default();
         if is_high && !self.was_high {
-            self.current_module =
-                (self.current_module + 1) % ID::iter().count();
+            let count = ID::iter().count();
+            self.current_module = (self.current_module + 1) % count;
         }
         self.was_high = is_high;
         ID::iter().nth(self.current_module).unwrap_or_default()

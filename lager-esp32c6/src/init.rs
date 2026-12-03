@@ -1,5 +1,7 @@
-use embedded_graphics::pixelcolor::Rgb565;
-use embedded_hal_bus::spi::ExclusiveDevice;
+use embedded_graphics::pixelcolor::{Rgb565, RgbColor};
+use embedded_graphics_framebuf::FrameBuf;
+use embedded_hal_bus::spi::{ExclusiveDevice, NoDelay};
+use esp_hal::Blocking;
 use esp_hal::delay::Delay;
 use esp_hal::gpio::{
     AnyPin,
@@ -13,10 +15,29 @@ use esp_hal::gpio::{
 use esp_hal::peripherals::SPI2;
 use esp_hal::spi::master::{Config as SpiConfig, Spi};
 use esp_hal::time::{Instant, Rate};
-use lager::drivers::{ButtonModuleDetector, KeyMap, MatrixKeyboard};
-use lager::hardware::{FrameBuffer, init_st7735s_display};
+use lager::drivers::{
+    ButtonModuleDetector,
+    KeyMap,
+    MatrixKeyboard,
+    SpiDisplay,
+};
 use lager::modules::LedModule;
-use lager::{Display, Key, ModuleId, Time};
+use lager::{Key, ModuleId, Time};
+use mipidsi::Builder;
+use mipidsi::interface::SpiInterface;
+use mipidsi::models::ST7735s;
+use mipidsi::options::{Orientation, Rotation};
+use static_cell::ConstStaticCell;
+
+const X: usize = 160;
+const Y: usize = 128;
+
+static DISPLAY_BUF: ConstStaticCell<[u8; 512]> = ConstStaticCell::new([0; _]);
+static FRAME_BUF: ConstStaticCell<[Rgb565; X * Y]> =
+    ConstStaticCell::new([Rgb565::BLACK; _]);
+
+pub type ST7735sDisplay<SPI, DC, RST> =
+    SpiDisplay<SpiInterface<'static, SPI, DC>, ST7735s, RST, { X * Y }>;
 
 pub struct Esp32c6Time;
 
@@ -53,7 +74,11 @@ pub struct DisplayPins<'a> {
 pub fn init_display(
     pins: DisplayPins<'_>,
     background_color: Rgb565,
-) -> impl Display<FrameBuffer = FrameBuffer> {
+) -> ST7735sDisplay<
+    ExclusiveDevice<Spi<'_, Blocking>, Output<'_>, NoDelay>,
+    Output<'_>,
+    Output<'_>,
+> {
     let spi = Spi::new(
         pins.spi2,
         SpiConfig::default().with_frequency(Rate::from_mhz(60)),
@@ -64,19 +89,25 @@ pub fn init_display(
 
     let output = OutputConfig::default();
 
-    let cs_pin = Output::new(pins.cs, Level::High, output);
-    let spi_device = ExclusiveDevice::new_no_delay(spi, cs_pin).unwrap();
+    let cs = Output::new(pins.cs, Level::High, output);
+    let dc = Output::new(pins.dc, Level::Low, output);
+    let rst = Output::new(pins.rst, Level::High, output);
 
-    let reset_pin = Output::new(pins.rst, Level::High, output);
-    let dc_pin = Output::new(pins.dc, Level::Low, output);
+    let spi_device = ExclusiveDevice::new_no_delay(spi, cs).unwrap();
+    let interface = SpiInterface::new(spi_device, dc, DISPLAY_BUF.take());
+    let mut delay = Delay::new();
 
-    init_st7735s_display(
-        spi_device,
-        reset_pin,
-        dc_pin,
-        Delay::new(),
-        background_color,
-    )
+    let display = Builder::new(ST7735s, interface)
+        .reset_pin(rst)
+        .display_size(Y as u16, X as u16)
+        .orientation(Orientation::new().rotate(Rotation::Deg90))
+        .display_offset(2, 1)
+        .init(&mut delay)
+        .unwrap();
+
+    let frame_buf = FrameBuf::new(FRAME_BUF.take(), X, Y);
+
+    SpiDisplay::new(display, frame_buf, background_color)
 }
 
 pub fn init_module_detector<'a>(
@@ -84,13 +115,16 @@ pub fn init_module_detector<'a>(
     output_pin: AnyPin<'a>,
 ) -> ButtonModuleDetector<Input<'a>, ModuleId> {
     Output::new(output_pin, Level::High, OutputConfig::default());
+
     let in_cfg = InputConfig::default().with_pull(Pull::Down);
     let input_pin = Input::new(input_pin, in_cfg);
+
     ButtonModuleDetector::<_, ModuleId>::new(input_pin)
 }
 
 pub fn init_led_module(led_pins: [AnyPin<'_>; 3]) -> LedModule<Output<'_>> {
     let out_cfg = OutputConfig::default();
     let led_pins = led_pins.map(|pin| Output::new(pin, Level::Low, out_cfg));
+
     LedModule::new(led_pins)
 }
