@@ -5,7 +5,7 @@
 > [!WARNING]
 > This project is currently under development.
 
-**Lager Zero** is a bare-metal [Flipper Zero](https://flipper.net/)-like
+**Lager Zero** is a bare-metal [Flipper Zero-like](https://flipper.net/)
 multi-tool device built in Rust on the **ESP32-C6**. The codebase strictly
 separates hardware-agnostic application logic and component drivers from
 target-specific embedded firmware allowing core modules and peripheral drivers
