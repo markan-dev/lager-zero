@@ -5,12 +5,7 @@ use embedded_hal::digital::{OutputPin, PinState};
 use heapless::Vec;
 use lager_core::{InputEvent, MAX_WIDGET_COUNT, Module, Storage, Widget};
 
-use crate::widgets::{
-    InteractiveWidget,
-    ListEvent,
-    ListWidget,
-    TitleWidget,
-};
+use crate::widgets::{InteractiveWidget, ListEvent, ListWidget, TitleWidget};
 use crate::{ColorPalette, Key};
 
 const LED_COUNT: usize = 3;
@@ -18,7 +13,7 @@ const LED_NAMES: [&str; LED_COUNT] = ["GREEN", "YELLOW", "RED"];
 
 pub struct LedModuleUi {
     title: TitleWidget,
-    leds: ListWidget<3, 8>,
+    leds: ListWidget<LED_COUNT, 8>,
 }
 
 pub struct LedModule<O> {
@@ -33,7 +28,7 @@ impl<O> LedModule<O> {
             title: TitleWidget::new("Led Module", 20),
             leds: ListWidget::new(
                 &LED_NAMES,
-                Some(&["OFF"; 3]),
+                Some(&["OFF"; LED_COUNT]),
                 Point::new(5, 25),
                 5,
                 0,
@@ -61,16 +56,13 @@ where
 
     fn input(&mut self, event: InputEvent<Key>) {
         if let Some(ListEvent::Selected(index)) = self.ui.leds.input(event) {
-            let (label, state) =
-                if self.ui.leds.label(index) == Some("OFF") {
-                    ("ON", PinState::High)
-                } else {
-                    ("OFF", PinState::Low)
-                };
+            let (label, state) = if self.ui.leds.label(index) == Some("OFF") {
+                ("ON", PinState::High)
+            } else {
+                ("OFF", PinState::Low)
+            };
             self.ui.leds.set_label(index, label);
-            if let Some(pin) = self.led_pins.get_mut(index) {
-                let _ = pin.set_state(state);
-            }
+            _ = self.led_pins[index].set_state(state);
         }
     }
 
