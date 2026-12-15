@@ -23,7 +23,7 @@
 
         toolchain = fenix.packages.${system}.fromToolchainFile {
           file = ./rust-toolchain.toml;
-          sha256 = "sha256-jv5VBz3H33VYdeDaOzd7rRKwXzbl60pkp/RJzhJGPbU=";
+          sha256 = "sha256-g4IRGaswD2lnu3POfqmHlVmEA9/e5KwTKvcfWJi4b30=";
         };
       in {
         devShells.default = pkgs.mkShell {
