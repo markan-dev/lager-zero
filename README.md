@@ -269,13 +269,13 @@ pub trait Module<FB, C> {
 }
 ```
 
-| Method    | When it is called                          | Typical use                                           |
-|-----------|--------------------------------------------|-------------------------------------------------------|
-| `mount`   | When the module becomes active             | Load settings from storage, restore hardware state    |
-| `input`   | When a key event arrives while active      | Forward to widgets, react to key presses              |
-| `process` | Every step while active                    | Timers, animations, polling peripherals               |
+| Method    | When it is called                          | Typical use                                              |
+|-----------|--------------------------------------------|----------------------------------------------------------|
+| `mount`   | When the module becomes active             | Load settings from storage, restore hardware state       |
+| `input`   | When a key event arrives while active      | Forward to widgets, react to key presses                 |
+| `process` | Every step while active                    | Timers, animations, polling peripherals                  |
 | `render`  | Every step while active                    | Return the widgets to draw (max `MAX_WIDGET_COUNT` = 16) |
-| `unmount` | When another module becomes active         | Save settings, switch hardware off                    |
+| `unmount` | When another module becomes active         | Save settings, switch hardware off                       |
 
 `FB` is the frame buffer type and `C` the colour palette type. Modules in
 `lager` are generic over them and are constrained to the
@@ -290,10 +290,10 @@ where
 
 ### Existing modules
 
-| Module       | File                          | Description                                                                 |
-|--------------|-------------------------------|-----------------------------------------------------------------------------|
-| `BaseModule` | `lib/lager/src/modules/base.rs` | Default/home module showing a title and a static list.                      |
-| `LedModule`  | `lib/lager/src/modules/led.rs`  | Toggles three LEDs from a list. Generic over `embedded_hal::digital::OutputPin`, so it holds pins directly. Turns all LEDs off in `unmount` and re-applies the on-screen state in `mount`. |
+| Module       | Description                                                                 |
+|--------------|-----------------------------------------------------------------------------|
+| `BaseModule` | Default/home module showing a title and a static list.                      |
+| `LedModule`  | Toggles three LEDs from a list. Turns all LEDs off in `unmount` and re-applies the on-screen state in `mount`. |
 
 ### Implementing a new module
 
