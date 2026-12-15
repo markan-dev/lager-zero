@@ -4,7 +4,7 @@ use embedded_graphics::prelude::*;
 use heapless::Vec;
 use lager_core::{InputEvent, MAX_WIDGET_COUNT, Module, Storage, Widget};
 
-use crate::widgets::{ListWidget, TitleWidget};
+use crate::widgets::{InteractiveWidget, ListWidget, TitleWidget};
 use crate::{ColorPalette, Key};
 
 const LIST_ITEMS: [&str; 4] = ["LAGER", "ZERO", "IN", "RUST"];
@@ -52,7 +52,7 @@ where
     fn mount(&mut self, _storage: &mut dyn Storage) {}
 
     fn input(&mut self, event: InputEvent<Key>) {
-        self.ui.options.input(event);
+        let _ = self.ui.options.input(event);
     }
 
     fn process(&mut self, _delta: Duration) {}

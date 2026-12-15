@@ -5,7 +5,12 @@ use embedded_hal::digital::{OutputPin, PinState};
 use heapless::Vec;
 use lager_core::{InputEvent, MAX_WIDGET_COUNT, Module, Storage, Widget};
 
-use crate::widgets::{ListWidget, TitleWidget};
+use crate::widgets::{
+    InteractiveWidget,
+    ListEvent,
+    ListWidget,
+    TitleWidget,
+};
 use crate::{ColorPalette, Key};
 
 const LED_COUNT: usize = 3;
@@ -55,18 +60,17 @@ where
     }
 
     fn input(&mut self, event: InputEvent<Key>) {
-        let was_active = self.ui.leds.active();
-        self.ui.leds.input(event);
-        if self.ui.leds.active() && !was_active {
-            let hovered = self.ui.leds.hovered();
+        if let Some(ListEvent::Selected(index)) = self.ui.leds.input(event) {
             let (label, state) =
-                if self.ui.leds.label(hovered).unwrap() == "OFF" {
+                if self.ui.leds.label(index) == Some("OFF") {
                     ("ON", PinState::High)
                 } else {
                     ("OFF", PinState::Low)
                 };
-            self.ui.leds.set_label(hovered, label);
-            let _ = self.led_pins[hovered].set_state(state);
+            self.ui.leds.set_label(index, label);
+            if let Some(pin) = self.led_pins.get_mut(index) {
+                let _ = pin.set_state(state);
+            }
         }
     }
 

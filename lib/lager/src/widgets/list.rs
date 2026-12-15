@@ -7,7 +7,13 @@ use embedded_layout::prelude::*;
 use heapless::{String, Vec};
 use lager_core::{InputEvent, Widget};
 
+use crate::widgets::InteractiveWidget;
 use crate::{ColorPalette, Key};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListEvent {
+    Selected(usize),
+}
 
 pub struct ListWidget<const N: usize, const CAP: usize> {
     items: Vec<String<CAP>, N>,
@@ -87,20 +93,30 @@ impl<const N: usize, const CAP: usize> ListWidget<N, CAP> {
     pub fn label(&mut self, index: usize) -> Option<&str> {
         self.labels.get(index).map(String::as_str)
     }
+}
 
-    pub fn input(&mut self, event: InputEvent<Key>) {
+impl<const N: usize, const CAP: usize> InteractiveWidget
+    for ListWidget<N, CAP>
+{
+    type Event = ListEvent;
+
+    fn input(&mut self, event: InputEvent<Key>) -> Option<ListEvent> {
         let len = self.items.len();
         match event {
-            InputEvent::Pressed(Key::Up) => {
+            InputEvent::Pressed(Key::Up) if len > 0 => {
                 self.hovered = (self.hovered + len - 1) % len;
             }
-            InputEvent::Pressed(Key::Down) if !self.items.is_empty() => {
+            InputEvent::Pressed(Key::Down) if len > 0 => {
                 self.hovered = (self.hovered + 1) % len;
             }
-            InputEvent::Pressed(Key::Ok) => self.active = true,
-            InputEvent::Pressed(_) => {}
+            InputEvent::Pressed(Key::Ok) if len > 0 => {
+                self.active = true;
+                return Some(ListEvent::Selected(self.hovered));
+            }
             InputEvent::Released(_) => self.active = false,
+            InputEvent::Pressed(_) => {}
         }
+        None
     }
 }
 
