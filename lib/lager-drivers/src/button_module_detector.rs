@@ -6,7 +6,7 @@ use strum::IntoEnumIterator;
 
 pub struct ButtonModuleDetector<I, ID> {
     input_pin: I,
-    was_high: bool,
+    was_low: bool,
     current_module: usize,
     _id: PhantomData<ID>,
 }
@@ -15,7 +15,7 @@ impl<I, ID> ButtonModuleDetector<I, ID> {
     pub const fn new(input_pin: I) -> Self {
         Self {
             input_pin,
-            was_high: false,
+            was_low: false,
             current_module: 0,
             _id: PhantomData,
         }
@@ -30,12 +30,12 @@ where
     type Id = ID;
 
     fn detect(&mut self) -> Self::Id {
-        let is_high = self.input_pin.is_high().unwrap_or(false);
-        if is_high && !self.was_high {
+        let is_low = self.input_pin.is_low().unwrap_or(false);
+        if is_low && !self.was_low {
             let count = ID::iter().count();
             self.current_module = (self.current_module + 1) % count;
         }
-        self.was_high = is_high;
+        self.was_low = is_low;
         ID::iter().nth(self.current_module).unwrap_or_default()
     }
 }
