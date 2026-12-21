@@ -1,3 +1,4 @@
+use core::convert::Infallible;
 use core::time::Duration;
 
 use embedded_graphics::prelude::*;
@@ -40,7 +41,7 @@ impl<O> LedModule<O> {
 
 impl<FB, C, O> Module<FB, ColorPalette<C>> for LedModule<O>
 where
-    FB: DrawTarget<Color = C, Error = !>,
+    FB: DrawTarget<Color = C, Error = Infallible>,
     C: PixelColor,
     O: OutputPin,
 {

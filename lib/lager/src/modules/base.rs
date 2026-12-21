@@ -1,3 +1,4 @@
+use core::convert::Infallible;
 use core::time::Duration;
 
 use embedded_graphics::prelude::*;
@@ -44,7 +45,7 @@ impl Default for BaseModule {
 
 impl<FB, C> Module<FB, ColorPalette<C>> for BaseModule
 where
-    FB: DrawTarget<Color = C, Error = !>,
+    FB: DrawTarget<Color = C, Error = Infallible>,
     C: PixelColor,
 {
     type Key = Key;

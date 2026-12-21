@@ -1,3 +1,5 @@
+use core::convert::Infallible;
+
 use embedded_graphics::mono_font::MonoTextStyle;
 use embedded_graphics::mono_font::ascii::FONT_8X13_BOLD;
 use embedded_graphics::prelude::*;
@@ -123,7 +125,7 @@ impl<const N: usize, const CAP: usize> InteractiveWidget
 impl<FB, C, const N: usize, const CAP: usize> Widget<FB, ColorPalette<C>>
     for ListWidget<N, CAP>
 where
-    FB: DrawTarget<Color = C, Error = !>,
+    FB: DrawTarget<Color = C, Error = Infallible>,
     C: PixelColor,
 {
     fn render(&self, buf: &mut FB, palette: &ColorPalette<C>) {
