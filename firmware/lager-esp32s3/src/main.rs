@@ -1,0 +1,98 @@
+#![no_std]
+#![no_main]
+
+mod init;
+
+use embedded_graphics::pixelcolor::{Rgb565, WebColors};
+use esp_hal::main;
+use lager::{App, ColorPalette, CommonModules, DeltaTimer, EmbeddedUi, Key};
+
+use crate::init::{
+    DisplayPins,
+    Esp32s3Time,
+    init_base_module,
+    init_display,
+    init_keyboard,
+    init_led_module,
+    init_module_detector,
+    init_storage,
+};
+
+extern crate panic_halt;
+esp_bootloader_esp_idf::esp_app_desc!();
+
+const fn keymap(key_pos: (usize, usize)) -> Option<Key> {
+    match key_pos {
+        (1, 0) => Some(Key::Up),
+        (1, 2) => Some(Key::Down),
+        (0, 1) => Some(Key::Left),
+        (2, 1) => Some(Key::Right),
+        (1, 1) => Some(Key::Ok),
+        (2, 0) => Some(Key::Back),
+        _ => None,
+    }
+}
+
+const COLOR_PALETTE: ColorPalette<Rgb565> = ColorPalette {
+    background: Rgb565::CSS_WHITE_SMOKE,
+    foreground: Rgb565::CSS_BLACK,
+    primary: Rgb565::CSS_BLUE,
+    muted: Rgb565::CSS_GRAY,
+    accent: Rgb565::CSS_AQUA,
+    border: Rgb565::CSS_BLACK,
+    secondary: Rgb565::CSS_YELLOW,
+};
+
+#[main]
+fn main() -> ! {
+    let peripherals = esp_hal::init(esp_hal::Config::default());
+
+    let spi_pins = DisplayPins {
+        spi2: peripherals.SPI2,
+        sck: peripherals.GPIO12.into(),
+        mosi: peripherals.GPIO11.into(),
+        cs: peripherals.GPIO10.into(),
+        dc: peripherals.GPIO4.into(),
+        rst: peripherals.GPIO8.into(),
+    };
+
+    let row_pins = [
+        peripherals.GPIO15.into(),
+        peripherals.GPIO16.into(),
+        peripherals.GPIO17.into(),
+    ];
+
+    let col_pins = [
+        peripherals.GPIO7.into(),
+        peripherals.GPIO6.into(),
+        peripherals.GPIO5.into(),
+    ];
+
+    let module_detector_pin = peripherals.GPIO18.into();
+
+    let led_pins = [
+        peripherals.GPIO3.into(),
+        peripherals.GPIO46.into(),
+        peripherals.GPIO9.into(),
+    ];
+
+    let storage = init_storage();
+    let display = init_display(spi_pins, COLOR_PALETTE.background);
+    let ui = EmbeddedUi::new(display, COLOR_PALETTE);
+    let keyboard = init_keyboard(row_pins, col_pins, keymap);
+    let timer = DeltaTimer::new(Esp32s3Time);
+
+    let module_detector = init_module_detector(module_detector_pin);
+
+    let mut base_module = init_base_module();
+    let mut led_module = init_led_module(led_pins);
+
+    let modules = CommonModules {
+        base: &mut base_module,
+        led: &mut led_module,
+    };
+
+    let app = App::new(storage, ui, keyboard, timer, module_detector, modules);
+
+    app.run()
+}
