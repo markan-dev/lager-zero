@@ -1,79 +1,68 @@
 # Lager Zero
 
-## Overview
-
 > [!WARNING]
-> This project is currently under development.
+> This project is under development.
 
-**Lager Zero** is a bare-metal [Flipper Zero-like](https://flipper.net/)
-multi-tool device built in Rust on the **ESP32-S3**. The codebase strictly
-separates hardware-agnostic application logic and component drivers from
-target-specific embedded firmware allowing core modules and peripheral drivers
-to remain reusable and testable independently of the underlying microcontroller.
+**Lager Zero** is a bare-metal, [Flipper Zero](https://flipper.net/)-like
+multi-tool written in Rust for the **ESP32-S3**. Application logic and drivers
+are kept separate from the board-specific firmware, so they can be reused on
+other hardware.
 
-## Table of Contents
+## Contents
 
-- [Project Structure](#project-structure)
-- [Hardware](#hardware)
-- [Toolchain Setup](#toolchain-setup)
-- [Flashing](#flashing)
-- [Testing](#testing)
-- [How It Works](#how-it-works)
-- [Modules](#modules)
-- [UI and Widgets](#ui-and-widgets)
+- [Project structure](#project-structure)
+- [Hardware and wiring](#hardware-and-wiring)
+- [Toolchain setup](#toolchain-setup)
+- [Build and flash](#build-and-flash)
+- [How it works](#how-it-works)
+- [Using widgets](#using-widgets)
+- [Creating widgets](#creating-widgets)
+- [Creating interactive widgets](#creating-interactive-widgets)
+- [Adding a window](#adding-a-window)
 - [Roadmap](#roadmap)
 - [License](#license)
 
-## Project Structure
-
-The repository is split by target:
-
-- **`lib/`**: platform-independent `no_std` libraries.
-- **`firmware/`**: board-specific firmware and peripheral setup.
+## Project structure
 
 ```text
 lager-zero/
-├── lib/
-│   ├── lager/            -> no_std module definitions and app logic
-│   │   └── src/
-│   │       ├── modules/  -> modules (base, led, ...)
-│   │       └── widgets/  -> reusable UI widgets (title, list, ...) and the
-│   │                        `InteractiveWidget` trait
-│   ├── lager-core/       -> base traits and structs
-│   └── lager-drivers/    -> hal-independent drivers for components
+├── lib/                      platform-independent no_std crates
+│   ├── lager-core/           traits and the App main loop
+│   ├── lager-drivers/        drivers built on embedded-hal
+│   └── lager/                the application
+│       └── src/
+│           ├── widgets/      reusable UI widgets
+│           └── windows/      screens of the application
 └── firmware/
-    └── lager-esp32s3/    -> ESP32-S3 firmware
+    └── lager-esp32s3/        pins, peripheral setup and entry point
 ```
 
-### Architecture
-
-The ESP binary is built on the main library and hardware drivers, both of which
-build on the core library:
+- **`lager-core`** defines `Window`, `AppWindows`, `Widget`, `Ui`, `Display`,
+  `Keyboard`, `Storage`, `Timer` and `App`.
+- **`lager-drivers`** provides `SpiDisplay`, `MatrixKeyboard` and `SpiStorage`
+  (a stub for now).
+- **`lager`** provides the windows, widgets, `Key`, `ColorPalette`,
+  `EmbeddedUi` and `DeltaTimer`.
+- **`lager-esp32s3`** connects all of the above to the ESP32-S3.
 
 ```mermaid
 flowchart LR
   esp[lager-esp32s3] --> lager
-  esp --> drivers
-  drivers[lager-drivers] --> core[lager-core]
-  lager --> core
+  esp --> drivers[lager-drivers]
+  lager --> core[lager-core]
+  drivers --> core
 ```
 
-| Crate            | Responsibility                                                                                           |
-|------------------|----------------------------------------------------------------------------------------------------------|
-| `lager-core`     | Traits only (`Module`, `Widget`, `Ui`, `Display`, `Keyboard`, `Storage`, `Timer`, `ModuleDetector`) and the `App` main loop. |
-| `lager-drivers`  | HAL-independent implementations of the core traits built on `embedded-hal` (SPI display, matrix keyboard, button module detector, storage stub). |
-| `lager`          | The actual application: modules, widgets, `Key`, `ColorPalette`, `ModuleId`, `CommonModules`, `EmbeddedUi`, `DeltaTimer`. |
-| `lager-esp32s3`  | Board glue: pin assignment, peripheral initialisation, building the `App` and running it.                |
+## Hardware and wiring
 
-## Hardware
+- ESP32-S3 development board
+- 128×160 ST7735S TFT display, used in landscape (160×128)
+- 3×3 button matrix (six of the nine positions are used)
+- Three LEDs, each with a series resistor
 
-- **Board:** ESP32-S3
-- **Display:** 128x160 LCD TFT display (ST7735S)
-- **Input:** 3×3 button matrix (GPIO pins)
+Pins are assigned in `firmware/lager-esp32s3/src/main.rs`.
 
-### Wiring
-
-#### Display
+### Display
 
 | ST7735S | ESP32-S3 |
 |---------|----------|
@@ -83,41 +72,34 @@ flowchart LR
 | DC      | GPIO 4   |
 | RST     | GPIO 8   |
 
-#### Button Matrix
+Connect power, ground and backlight as your display module requires.
 
-| Row | ESP32-S3 |
-|-----|----------|
-| 1   | GPIO 15  |
-| 2   | GPIO 16  |
-| 3   | GPIO 17  |
+### Button matrix
 
-| Column | ESP32-S3 |
-|--------|----------|
-| 1      | GPIO 7   |
-| 2      | GPIO 6   |
-| 3      | GPIO 5   |
+| Matrix line | ESP32-S3 | Direction               |
+|-------------|----------|-------------------------|
+| Row 1       | GPIO 15  | Output                  |
+| Row 2       | GPIO 16  | Output                  |
+| Row 3       | GPIO 17  | Output                  |
+| Column 1    | GPIO 7   | Input, internal pull-down |
+| Column 2    | GPIO 6   | Input, internal pull-down |
+| Column 3    | GPIO 5   | Input, internal pull-down |
 
-Key layout (`(column, row)` → key), as defined by the `keymap` function in
-`firmware/lager-esp32s3/src/main.rs`:
+Each button connects one row to one column:
 
-| Position | Key     |
-|----------|---------|
-| (1, 0)   | `Up`    |
-| (1, 2)   | `Down`  |
-| (0, 1)   | `Left`  |
-| (2, 1)   | `Right` |
-| (1, 1)   | `Ok`    |
-| (2, 0)   | `Back`  |
+| Key     | Row | Column |
+|---------|-----|--------|
+| `Up`    | 1   | 2      |
+| `Down`  | 3   | 2      |
+| `Left`  | 2   | 1      |
+| `Right` | 2   | 3      |
+| `Ok`    | 2   | 2      |
+| `Back`  | 1   | 3      |
 
-#### Module Switch Button
+The keymap is configured by the `keymap` function in
+[`main.rs`](firmware/lager-esp32s3/src/main.rs).
 
-| Signal           | ESP32-S3 |
-|------------------|----------|
-| Input (pull-up)  | GPIO 18  |
-
-Each rising edge on the input cycles to the next module.
-
-#### LED Module
+### LEDs
 
 | LED    | ESP32-S3 |
 |--------|----------|
@@ -125,391 +107,124 @@ Each rising edge on the input cycles to the next module.
 | Yellow | GPIO 46  |
 | Red    | GPIO 9   |
 
-## Toolchain Setup
+The LEDs are active-high. GPIO 3 and GPIO 46 are strapping pins on the
+ESP32-S3, so do not add external pull-ups to them.
 
-### Option 1: Nix (Recommended)
+## Toolchain setup
 
-Enter the development shell to load all dependencies.
+`lib/` uses the nightly pinned in its `rust-toolchain.toml`. `firmware/` uses
+the `esp` toolchain, which espup installs.
 
-For firmware binary:
+### Option 1: Nix
 
 ```bash
-cd firmware/lager-esp32s3
+cd firmware/lager-esp32s3   # or: cd lib
 nix develop
 ```
 
-For host library development:
+### Option 2: Manual installation
+
+Follow the official instructions for each tool:
+
+- [rustup](https://rustup.rs/)
+- [espup](https://github.com/esp-rs/espup)
+- [espflash](https://github.com/esp-rs/espflash)
+
+Install the same ESP32-S3 toolchain version as `flake.nix`:
 
 ```bash
-cd lib
-nix develop
+espup install -t esp32s3 -v 1.98.0
 ```
 
-### Option 2: Manual Installation
-
-1. Install [Rust](https://rust-lang.org/tools/install/) via rustup (running
-any cargo command in the repository will automatically install the toolchain
-specified in rust-toolchain.toml):
-
-2. Install [espflash](https://github.com/esp-rs/espflash) for flashing and serial monitoring:
+On Linux and macOS, load its environment in every new terminal before building:
 
 ```bash
-cargo install espflash
+. $HOME/export-esp.sh
 ```
 
-## Flashing
+To load it automatically, add that line to `~/.bashrc`:
 
-1. Connect the ESP32-S3 to your machine via USB.
-2. Flash the firmware:
+```bash
+echo '. $HOME/export-esp.sh' >> ~/.bashrc
+```
+
+## Build and flash
+
+Connect the board over USB, then:
 
 ```bash
 cd firmware/lager-esp32s3
 cargo run --release
 ```
 
-## Testing
+This builds the firmware, flashes it and opens the serial monitor. Run it from
+this directory, so that its toolchain and Cargo configuration are picked up.
 
-Run unit tests for the platform-independent libraries on your host machine:
+`espflash_ports.toml` sets the serial port to `/dev/ttyACM0`. Change it if your
+board appears elsewhere (`espflash list-ports` shows the options). If Linux
+denies access to the port, add yourself to the `dialout` group (`uucp` on some
+distributions) and log in again:
+
+```bash
+sudo usermod -a -G dialout $USER
+```
+
+To check the libraries on your computer:
 
 ```bash
 cd lib
 cargo test
 ```
 
-The libraries are `#![no_std]` except under `cfg(test)`, so they can be tested
-on the host without any hardware.
+There are no unit tests yet, so this only verifies that the crates compile.
 
-## How It Works
+## How it works
 
-### The main loop
-
-`lager_core::App` owns every piece of hardware abstraction and drives the
-whole device. It is generic over the traits below, so nothing in it depends on
-the ESP32:
-
-| Trait            | Purpose                                         | Implemented by                    |
-|------------------|-------------------------------------------------|-----------------------------------|
-| `Storage`        | Key/value persistence (`read`/`write`/`delete`) | `SpiStorage` (currently a stub)   |
-| `Ui`             | Renders a list of widgets                       | `EmbeddedUi`                      |
-| `Display`        | Frame buffer access and `flush`                 | `SpiDisplay`                      |
-| `Keyboard`       | Polls one `InputEvent` at a time                | `MatrixKeyboard`                  |
-| `Timer`          | Time elapsed since the last call                | `DeltaTimer`                      |
-| `ModuleDetector` | Tells which module is currently selected        | `ButtonModuleDetector`            |
-| `Modules`        | Maps a module id to a `&mut dyn Module`         | `CommonModules`                   |
-
-Every call to `App::step()` (called forever by `App::run()`) does the
-following:
+The app shows one **window** at a time. A window holds its own state and its
+**widgets**. `App::run()` calls `App::step()` forever:
 
 ```mermaid
 flowchart TD
-  A[timer.elapsed_time] --> B[module_detector.detect]
-  B --> C{module changed?}
-  C -- yes --> D[old.unmount, new.mount]
-  C -- no --> E
-  D --> E[keyboard.poll_event]
-  E --> F[module.input event]
-  F --> G[module.process delta]
-  G --> H[module.render -> widgets]
-  H --> I[ui.render widgets]
+  A[Measure time since last step] --> B[Poll one key event]
+  B --> C[window.input]
+  C --> D{Returned a new WindowId?}
+  D -- yes --> E[close old window, open new one]
+  D -- no --> F[window.process delta]
+  E --> F
+  F --> G[window.render returns widgets]
+  G --> H[Draw widgets and flush the display]
 ```
 
-1. Measure the time since the previous step (`delta`).
-2. Ask the module detector which module is selected. If it changed, the
-   previous module gets `unmount(storage)` and the new one `mount(storage)`.
-3. Poll the keyboard. At most **one** event is read per step and it is only
-   delivered to the active module.
-4. Call `process(delta)` on the active module for time-based logic.
-5. Call `render()` on the module, which returns its widgets, and hand them to
-   the `Ui`.
-
-Only the active module is ever updated or drawn; inactive modules are
-idle until they are mounted again, so they should reset or persist any
-state they care about in `unmount`/`mount`.
-
-### Input
-
-The keyboard produces `InputEvent<K>`:
+A window implements this trait:
 
 ```rust
-pub enum InputEvent<K> {
-    Pressed(K),
-    Released(K),
-}
-```
-
-`K` is the key type chosen by the application. `lager` uses the `Key` enum
-(`Up`, `Down`, `Left`, `Right`, `Ok`, `Back`). The mapping from matrix
-position to `Key` is a plain function (`KeyMap<K> = fn((usize, usize)) ->
-Option<K>`) supplied by the firmware, so different boards can wire the matrix
-differently without touching the application.
-`InputEvent::map_key` can be used to translate or filter keys.
-
-### Module switching
-
-`ButtonModuleDetector` cycles through the variants of the `ModuleId` enum
-(via `strum::EnumIter`) on every rising edge of its input pin. The order of the
-variants in `ModuleId` is therefore the order in which modules are visited, and
-the `#[default]` variant (`Base`) is both the starting module and the fallback.
-
-## Modules
-
-A **module** is a self-contained feature of the device (LED control, Wi-Fi
-scanner, IR remote...). Modules implement the `lager_core::Module` trait:
-
-```rust
-pub trait Module<FB, C> {
+pub trait Window<FB, C> {
     type Key;
+    type Id;
 
-    fn mount(&mut self, storage: &mut dyn Storage);
-    fn input(&mut self, event: InputEvent<Self::Key>);
+    fn open(&mut self, storage: &mut dyn Storage);
+    fn input(&mut self, event: InputEvent<Self::Key>) -> Option<Self::Id>;
     fn process(&mut self, delta: Duration);
     fn render(&self) -> Vec<&dyn Widget<FB, C>, MAX_WIDGET_COUNT>;
-    fn unmount(&mut self, storage: &mut dyn Storage);
+    fn close(&mut self, storage: &mut dyn Storage);
 }
 ```
 
-| Method    | When it is called                          | Typical use                                              |
-|-----------|--------------------------------------------|----------------------------------------------------------|
-| `mount`   | When the module becomes active             | Load settings from storage, restore hardware state       |
-| `input`   | When a key event arrives while active      | Forward to widgets, react to key presses                 |
-| `process` | Every step while active                    | Timers, animations, polling peripherals                  |
-| `render`  | Every step while active                    | Return the widgets to draw (max `MAX_WIDGET_COUNT` = 16) |
-| `unmount` | When another module becomes active         | Save settings, switch hardware off                       |
+- `open` runs when the window becomes active. For the first window
+  (`WindowId::default()`, the home window) it runs at boot, inside `App::new`.
+- `input` handles key events. Return `Some(id)` to switch windows.
+- `process` runs on every step, for timers and animations.
+- `render` returns up to 16 widgets, drawn in order.
+- `close` runs when you leave the window. Switch hardware off here.
 
-`FB` is the frame buffer type and `C` the colour palette type. Modules in
-`lager` are generic over them and are constrained to the
-`embedded-graphics` `DrawTarget` world:
+Windows are not destroyed when closed, so their fields keep their values.
 
-```rust
-impl<FB, C> Module<FB, ColorPalette<C>> for MyModule
-where
-    FB: DrawTarget<Color = C, Error = !>,
-    C: PixelColor,
-```
+Keys arrive as `InputEvent::Pressed(key)` or `InputEvent::Released(key)`, where
+`key` is `Up`, `Down`, `Left`, `Right`, `Ok` or `Back`.
 
-### Existing modules
+## Using widgets
 
-| Module       | Description                                                                 |
-|--------------|-----------------------------------------------------------------------------|
-| `BaseModule` | Default/home module showing a title and a static list.                      |
-| `LedModule`  | Toggles three LEDs from a list. Turns all LEDs off in `unmount` and re-applies the on-screen state in `mount`. |
-
-### Implementing a new module
-
-The example below adds a `BlinkModule` that blinks a single pin.
-
-#### 1. Create the module
-
-`lib/lager/src/modules/blink.rs`:
-
-```rust
-use core::time::Duration;
-
-use embedded_graphics::prelude::*;
-use embedded_hal::digital::OutputPin;
-use heapless::Vec;
-use lager_core::{InputEvent, MAX_WIDGET_COUNT, Module, Storage, Widget};
-
-use crate::widgets::TitleWidget;
-use crate::{ColorPalette, Key};
-
-pub struct BlinkModule<O> {
-    title: TitleWidget,
-    pin: O,
-    elapsed: Duration,
-    enabled: bool,
-    high: bool,
-}
-
-impl<O> BlinkModule<O> {
-    #[must_use]
-    pub const fn new(pin: O) -> Self {
-        Self {
-            title: TitleWidget::new("Blink Module", 20),
-            pin,
-            elapsed: Duration::ZERO,
-            enabled: false,
-            high: false,
-        }
-    }
-}
-
-impl<FB, C, O> Module<FB, ColorPalette<C>> for BlinkModule<O>
-where
-    FB: DrawTarget<Color = C, Error = !>,
-    C: PixelColor,
-    O: OutputPin,
-{
-    type Key = Key;
-
-    fn mount(&mut self, _storage: &mut dyn Storage) {}
-
-    fn input(&mut self, event: InputEvent<Key>) {
-        if let InputEvent::Pressed(Key::Ok) = event {
-            self.enabled = !self.enabled;
-        }
-    }
-
-    fn process(&mut self, delta: Duration) {
-        if !self.enabled {
-            return;
-        }
-        self.elapsed += delta;
-        if self.elapsed >= Duration::from_millis(500) {
-            self.elapsed = Duration::ZERO;
-            self.high = !self.high;
-            let _ = self.pin.set_state(self.high.into());
-        }
-    }
-
-    fn render(
-        &self,
-    ) -> Vec<&dyn Widget<FB, ColorPalette<C>>, MAX_WIDGET_COUNT> {
-        Vec::from_array([&self.title])
-    }
-
-    fn unmount(&mut self, _storage: &mut dyn Storage) {
-        let _ = self.pin.set_low();
-    }
-}
-```
-
-Guidelines:
-
-- Keep hardware access behind `embedded-hal` traits (`OutputPin`, `InputPin`,
-  `SpiDevice`, ...) so the module stays testable on the host.
-- Put UI state in widgets (see below) and keep the module as glue between
-  input, hardware and widgets: forward key events to interactive widgets and
-  react to the events they return.
-- Always leave hardware in a safe state in `unmount`.
-- `render` takes `&self`, so do all mutation in `input`/`process`.
-- Do not allocate: the crates are `no_std` and use `heapless` collections.
-
-#### 2. Export it
-
-`lib/lager/src/modules/mod.rs`:
-
-```rust
-mod base;
-mod blink;
-mod led;
-
-pub use base::*;
-pub use blink::*;
-pub use led::*;
-```
-
-#### 3. Register an id
-
-`lib/lager/src/module_id.rs` – add a variant. The position decides the order
-in which the switch button cycles through modules:
-
-```rust
-pub enum ModuleId {
-    #[default]
-    Base,
-    Led,
-    Blink,
-}
-```
-
-#### 4. Add it to `CommonModules`
-
-`lib/lager/src/common_modules.rs` – add a field and a match arm (the match is
-exhaustive, so the compiler will remind you):
-
-```rust
-pub struct CommonModules<'a, FB, C, K> {
-    pub base: &'a mut dyn Module<FB, C, Key = K>,
-    pub led: &'a mut dyn Module<FB, C, Key = K>,
-    pub blink: &'a mut dyn Module<FB, C, Key = K>,
-}
-
-// in get_mut:
-ModuleId::Blink => self.blink,
-```
-
-#### 5. Construct it in the firmware
-
-`firmware/lager-esp32s3/src/init.rs`:
-
-```rust
-pub fn init_blink_module(pin: AnyPin<'_>) -> BlinkModule<Output<'_>> {
-    BlinkModule::new(Output::new(pin, Level::Low, OutputConfig::default()))
-}
-```
-
-`firmware/lager-esp32s3/src/main.rs`:
-
-```rust
-let mut blink_module = init_blink_module(peripherals.GPIO8.into());
-
-let modules = CommonModules {
-    base: &mut base_module,
-    led: &mut led_module,
-    blink: &mut blink_module,
-};
-```
-
-Remember to document new pins in the [Wiring](#wiring) section.
-
-#### Checklist
-
-- [ ] `modules/<name>.rs` implementing `Module`
-- [ ] `pub use` in `modules/mod.rs`
-- [ ] New `ModuleId` variant
-- [ ] New field + match arm in `CommonModules`
-- [ ] `init_*` function and wiring in the firmware
-- [ ] Unit tests with mock `embedded-hal` pins (optional but encouraged)
-
-## UI and Widgets
-
-### How the UI works
-
-Rendering is split into three layers:
-
-```mermaid
-flowchart LR
-  M[Module::render] -->|Vec of &dyn Widget| U[EmbeddedUi]
-  U -->|buf + palette| W[Widget::render]
-  W -->|draw| FB[Display frame buffer]
-  U -->|flush| D[Display]
-```
-
-1. **Module** decides *what* to show: `render()` returns a `heapless::Vec` of
-   up to 16 `&dyn Widget` references.
-2. **`EmbeddedUi`** (implements `Ui`) owns the `Display` and the
-   `ColorPalette`. For each frame it takes the frame buffer from the display,
-   calls `Widget::render(buf, &palette)` on every widget **in order** (later
-   widgets draw on top of earlier ones) and then calls `display.flush()`.
-3. **`Display`** (`SpiDisplay`) exposes an in-memory frame buffer
-   (`embedded-graphics-framebuf`). `flush` pushes the whole buffer to the
-   ST7735S over SPI and clears the buffer with the background colour for the
-   next frame.
-
-Frames are redrawn from scratch on every step, so widgets must be stateless
-with respect to the screen: everything needed to draw is kept in the widget
-struct and the palette.
-
-The screen is 160×128 px in landscape (the display is rotated 90°).
-
-### Colour palette
-
-Widgets never hardcode colours. They use the semantic `ColorPalette<C>`
-supplied by the firmware (see `COLOR_PALETTE` in `main.rs`), so the whole theme
-can be changed in one place:
-
-| Field        | Intended use                          |
-|--------------|---------------------------------------|
-| `background` | Screen clear colour                   |
-| `foreground` | Default text                          |
-| `primary`    | Highlighted / selected elements       |
-| `secondary`  | Surfaces such as banners, idle rows   |
-| `muted`      | Subtle strokes and disabled elements  |
-| `accent`     | Emphasis                              |
-| `border`     | Outlines                              |
-
-### The `Widget` trait
+A widget is anything that can draw itself:
 
 ```rust
 pub trait Widget<FB, C> {
@@ -517,217 +232,104 @@ pub trait Widget<FB, C> {
 }
 ```
 
-A widget only needs to know how to draw itself on a frame buffer. `FB` and
-`C` are generic so that `lager-core` stays independent of
-`embedded-graphics`; widgets in `lager` fix `C` to `ColorPalette<C>` and `FB`
-to any `DrawTarget`.
+To use one, store it in your window, update it in `input` or `process`, and
+return a reference to it from `render`. The screen is redrawn from scratch on
+every step.
 
-### Existing widgets
+### TitleWidget
 
-| Widget        | File                              | Description                                                                 |
-|---------------|-----------------------------------|-----------------------------------------------------------------------------|
-| `TitleWidget` | `lib/lager/src/widgets/title.rs`  | Full-width banner with centred text. `new(title, height)`, `set(title)`.    |
-| `ListWidget<N, CAP>` | `lib/lager/src/widgets/list.rs` | Vertical list of up to `N` rows (each text up to `CAP` chars) with optional right-aligned labels. Interactive: handles `Up`/`Down` navigation (wrapping) and emits `ListEvent::Selected(index)` when `Ok` is pressed. |
+A full-width banner with centred text, drawn at the top of the screen.
 
-### Interactive widgets
+```rust
+let mut title = TitleWidget::new("My Window", 20); // text, height
+title.set("New text");                             // &'static str only
+```
 
-`Widget` is render-only on purpose: rendering takes `&self` and is driven by the
-`Ui`, while input needs `&mut self` and is driven by the owning module (which
-decides which widget receives which event). Widgets that react to keys
-additionally implement the `InteractiveWidget` trait from `lager`:
+### SelectWidget
+
+A vertical menu built from an enum. `Up` and `Down` move the highlight
+(wrapping around), and `Ok` selects.
+
+```rust
+use enum_iterator::Sequence;
+use strum::AsRefStr;
+
+#[derive(Clone, Copy, PartialEq, Eq, Sequence, AsRefStr)]
+#[strum(serialize_all = "UPPERCASE")]
+pub enum Color {
+    Red,
+    Blue,
+}
+
+// position, gap between rows
+let mut colors: SelectWidget<Color> = SelectWidget::new(Point::new(5, 25), 5);
+
+// in Window::input
+match self.colors.input(event) {
+    Some(SelectEvent::Selected(color)) => { /* Ok was pressed */ }
+    Some(SelectEvent::Hovered(color)) => { /* highlight moved */ }
+    None => {}
+}
+```
+
+### Colours
+
+Widgets take their colours from `ColorPalette`, never from constants:
+`background`, `foreground`, `primary`, `secondary`, `muted`, `accent` and
+`border`. Change the theme in `COLOR_PALETTE` in the firmware's `main.rs`.
+
+## Creating widgets
+
+1. Create `lib/lager/src/widgets/<name>.rs` with a struct that holds position, size and state.
+2. Implement `Widget<FB, ColorPalette<C>>` to draw it, using palette colours.
+3. Export it in [`widgets/mod.rs`](lib/lager/src/widgets/mod.rs).
+
+Example: [`title.rs`](lib/lager/src/widgets/title.rs).
+
+## Creating interactive widgets
+
+Create a widget as above and also implement
+[`InteractiveWidget`](lib/lager/src/widgets/interactive.rs):
 
 ```rust
 pub trait InteractiveWidget {
     type Event;
+
     fn input(&mut self, event: InputEvent<Key>) -> Option<Self::Event>;
 }
 ```
 
-The widget updates its own state (e.g. the hovered row) and returns
-`Some(event)` only when something happened that the module should act on. The
-module keeps the concrete widget, forwards key events to it and matches on the
-result. `ListWidget` returns `ListEvent::Selected(index)` when `Ok` is pressed,
-which is how `LedModule` toggles an LED:
+Update the widget's state in `input`, and return `Some(event)` only when the
+window needs to react. The window must forward key events to the widget.
 
-```rust
-fn input(&mut self, event: InputEvent<Key>) {
-    if let Some(ListEvent::Selected(index)) = self.ui.leds.input(event) {
-        self.ui.leds.set_label(index, "ON"); // update what is displayed
-        // ...and drive the hardware
-    }
-}
-```
+Example: [`select.rs`](lib/lager/src/widgets/select.rs), used in [`led.rs`](lib/lager/src/windows/led.rs).
 
-Purely visual state such as the hovered row stays inside the widget, so modules
-that don't care about it (like `BaseModule`) can simply ignore the returned
-event: `let _ = self.ui.options.input(event);`.
+## Adding a window
 
-Useful `ListWidget` accessors: `active()` (an `Ok` press is currently held),
-`hovered()`, `item(i)`, `label(i)`, `set_item(i, text)`, `set_label(i, text)`,
-`items()`, `labels()`.
-
-### Implementing a new widget
-
-The example below adds a `ProgressBarWidget`.
-
-#### 1. Create the widget
-
-`lib/lager/src/widgets/progress_bar.rs`:
-
-```rust
-use embedded_graphics::prelude::*;
-use embedded_graphics::primitives::{PrimitiveStyleBuilder, Rectangle};
-use lager_core::Widget;
-
-use crate::ColorPalette;
-
-pub struct ProgressBarWidget {
-    pos: Point,
-    size: Size,
-    /// 0..=100
-    percent: u8,
-}
-
-impl ProgressBarWidget {
-    #[must_use]
-    pub const fn new(pos: Point, size: Size) -> Self {
-        Self { pos, size, percent: 0 }
-    }
-
-    pub const fn set(&mut self, percent: u8) {
-        self.percent = if percent > 100 { 100 } else { percent };
-    }
-}
-
-impl<FB, C> Widget<FB, ColorPalette<C>> for ProgressBarWidget
-where
-    FB: DrawTarget<Color = C, Error = !>,
-    C: PixelColor,
-{
-    fn render(&self, buf: &mut FB, palette: &ColorPalette<C>) {
-        // Outline
-        let outline = PrimitiveStyleBuilder::new()
-            .fill_color(palette.secondary)
-            .stroke_color(palette.border)
-            .stroke_width(1)
-            .build();
-        Rectangle::new(self.pos, self.size)
-            .into_styled(outline)
-            .draw(buf);
-
-        // Filled part
-        let fill_width = self.size.width * u32::from(self.percent) / 100;
-        Rectangle::new(self.pos, Size::new(fill_width, self.size.height))
-            .into_styled(PrimitiveStyleBuilder::new().fill_color(palette.primary).build())
-            .draw(buf);
-    }
-}
-```
-
-Guidelines:
-
-- Use only colours from the `ColorPalette`.
-- Keep layout data (position, size, gap) in the widget; modules decide where it
-  goes.
-- Drawing is infallible (`Error = !`), so the result of `draw` can be ignored.
-- Use [`embedded-layout`](https://crates.io/crates/embedded-layout)
-  (`align_to`, `translate`) for alignment, as `TitleWidget` and `ListWidget`
-  do, instead of computing text offsets by hand.
-- Store text in `heapless::String<CAP>` if it needs to change at runtime, or in
-  `&'static str` if it does not.
-- If the widget reacts to keys, implement `InteractiveWidget` (see
-  [below](#making-a-widget-interactive)) instead of inventing an ad-hoc method.
-- Mind the budget: a module can return at most `MAX_WIDGET_COUNT` (16) widgets.
-
-#### 2. Export it
-
-`lib/lager/src/widgets/mod.rs`:
-
-```rust
-mod list;
-mod progress_bar;
-mod title;
-
-pub use list::*;
-pub use progress_bar::*;
-pub use title::*;
-```
-
-#### 3. Use it in a module
-
-```rust
-pub struct MyModule {
-    title: TitleWidget,
-    progress: ProgressBarWidget,
-}
-
-// in Module::process
-self.progress.set(new_percent);
-
-// in Module::render
-Vec::from_array([&self.title, &self.progress])
-```
-
-#### Making a widget interactive
-
-Implement `InteractiveWidget` and define an event type for what the owner needs
-to know. Example: a `ToggleWidget` that reports when it is switched.
-
-```rust
-use lager_core::InputEvent;
-
-use crate::widgets::InteractiveWidget;
-use crate::Key;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ToggleEvent {
-    Changed(bool),
-}
-
-pub struct ToggleWidget {
-    on: bool,
-}
-
-impl InteractiveWidget for ToggleWidget {
-    type Event = ToggleEvent;
-
-    fn input(&mut self, event: InputEvent<Key>) -> Option<ToggleEvent> {
-        if let InputEvent::Pressed(Key::Ok) = event {
-            self.on = !self.on;
-            return Some(ToggleEvent::Changed(self.on));
-        }
-        None
-    }
-}
-// ...plus `impl Widget<FB, ColorPalette<C>> for ToggleWidget` to draw it.
-```
-
-Rules of thumb: keep UI-only state in the widget, return an event only for
-things the module must act on, and never perform hardware access in the widget.
-
-`Vec::from_array` needs an array whose length is at most
-`MAX_WIDGET_COUNT`; for a variable number of widgets use `Vec::new()` and
-`push`.
-
-### Replacing the rendering backend
-
-Because modules only see `Widget`, `Ui` and `Display` traits, the UI can be
-retargeted without touching modules: implement `Display` for a new screen
-(e.g. a different controller or a desktop simulator) and hand it to
-`EmbeddedUi`, or implement `Ui` entirely to render in a different way.
+1. Create `lib/lager/src/windows/<name>.rs` with a struct that implements
+   `Window` (see [How it works](#how-it-works)). Return
+   `Some(WindowId::Home)` from `input` to go back.
+   Example: [`led.rs`](lib/lager/src/windows/led.rs).
+2. Add `mod <name>;` and `pub use <name>::*;` to
+   [`windows/mod.rs`](lib/lager/src/windows/mod.rs).
+3. Add a variant to [`WindowId`](lib/lager/src/windows/window_id.rs). It appears in the home menu
+   automatically.
+4. Add a field to `Windows` and a match arm in `get_mut`
+   ([`windows.rs`](lib/lager/src/windows/windows.rs)).
+5. Add an `init_<name>_window` function to [`init.rs`](firmware/lager-esp32s3/src/init.rs), then create
+   the window in [`main.rs`](firmware/lager-esp32s3/src/main.rs) and pass it to `Windows`.
 
 ## Roadmap
 
-- [x] App framework (module switching, ui)
+- [x] App framework (windows, widgets)
 - [x] Display driver
 - [x] Keyboard driver
-- [ ] Bluetooth module
-- [ ] Wi-Fi module
-- [ ] IR module
-- [ ] Power supply
-- [ ] RFID module
-- [ ] Network module
 - [ ] SD storage driver
+- [ ] Bluetooth
+- [ ] Wi-Fi
+- [ ] IR
+- [ ] RFID
+- [ ] Power supply
 
 ## License
 
