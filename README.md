@@ -6,7 +6,7 @@
 > This project is currently under development.
 
 **Lager Zero** is a bare-metal [Flipper Zero-like](https://flipper.net/)
-multi-tool device built in Rust on the **ESP32-C6**. The codebase strictly
+multi-tool device built in Rust on the **ESP32-S3**. The codebase strictly
 separates hardware-agnostic application logic and component drivers from
 target-specific embedded firmware allowing core modules and peripheral drivers
 to remain reusable and testable independently of the underlying microcontroller.
@@ -42,7 +42,7 @@ lager-zero/
 │   ├── lager-core/       -> base traits and structs
 │   └── lager-drivers/    -> hal-independent drivers for components
 └── firmware/
-    └── lager-esp32c6/    -> ESP32-C6 firmware
+    └── lager-esp32s3/    -> ESP32-S3 firmware
 ```
 
 ### Architecture
@@ -52,7 +52,7 @@ build on the core library:
 
 ```mermaid
 flowchart LR
-  esp[lager-esp32c6] --> lager
+  esp[lager-esp32s3] --> lager
   esp --> drivers
   drivers[lager-drivers] --> core[lager-core]
   lager --> core
@@ -63,11 +63,11 @@ flowchart LR
 | `lager-core`     | Traits only (`Module`, `Widget`, `Ui`, `Display`, `Keyboard`, `Storage`, `Timer`, `ModuleDetector`) and the `App` main loop. |
 | `lager-drivers`  | HAL-independent implementations of the core traits built on `embedded-hal` (SPI display, matrix keyboard, button module detector, storage stub). |
 | `lager`          | The actual application: modules, widgets, `Key`, `ColorPalette`, `ModuleId`, `CommonModules`, `EmbeddedUi`, `DeltaTimer`. |
-| `lager-esp32c6`  | Board glue: pin assignment, peripheral initialisation, building the `App` and running it.                |
+| `lager-esp32s3`  | Board glue: pin assignment, peripheral initialisation, building the `App` and running it.                |
 
 ## Hardware
 
-- **Board:** ESP32-C6
+- **Board:** ESP32-S3
 - **Display:** 128x160 LCD TFT display (ST7735S)
 - **Input:** 3×3 button matrix (GPIO pins)
 
@@ -75,30 +75,30 @@ flowchart LR
 
 #### Display
 
-| ST7735S | ESP32-C6 |
+| ST7735S | ESP32-S3 |
 |---------|----------|
-| SCK     | GPIO 6   |
-| MOSI    | GPIO 7   |
+| SCK     | GPIO 12  |
+| MOSI    | GPIO 11  |
 | CS      | GPIO 10  |
-| DC      | GPIO 2   |
-| RST     | GPIO 3   |
+| DC      | GPIO 4   |
+| RST     | GPIO 8   |
 
 #### Button Matrix
 
-| Row | ESP32-C6 |
+| Row | ESP32-S3 |
 |-----|----------|
-| 1   | GPIO 11  |
-| 2   | GPIO 12  |
-| 3   | GPIO 13  |
+| 1   | GPIO 15  |
+| 2   | GPIO 16  |
+| 3   | GPIO 17  |
 
-| Column | ESP32-C6 |
+| Column | ESP32-S3 |
 |--------|----------|
-| 1      | GPIO 21  |
-| 2      | GPIO 22  |
-| 3      | GPIO 23  |
+| 1      | GPIO 7   |
+| 2      | GPIO 6   |
+| 3      | GPIO 5   |
 
 Key layout (`(column, row)` → key), as defined by the `keymap` function in
-`firmware/lager-esp32c6/src/main.rs`:
+`firmware/lager-esp32s3/src/main.rs`:
 
 | Position | Key     |
 |----------|---------|
@@ -111,20 +111,19 @@ Key layout (`(column, row)` → key), as defined by the `keymap` function in
 
 #### Module Switch Button
 
-| Signal | ESP32-C6 |
-|--------|----------|
-| Output (held high) | GPIO 4 |
-| Input (pull-down)  | GPIO 5 |
+| Signal           | ESP32-S3 |
+|------------------|----------|
+| Input (pull-up)  | GPIO 18  |
 
 Each rising edge on the input cycles to the next module.
 
 #### LED Module
 
-| LED    | ESP32-C6 |
+| LED    | ESP32-S3 |
 |--------|----------|
-| Green  | GPIO 18  |
-| Yellow | GPIO 19  |
-| Red    | GPIO 20  |
+| Green  | GPIO 3   |
+| Yellow | GPIO 46  |
+| Red    | GPIO 9   |
 
 ## Toolchain Setup
 
@@ -135,7 +134,7 @@ Enter the development shell to load all dependencies.
 For firmware binary:
 
 ```bash
-cd firmware/lager-esp32c6
+cd firmware/lager-esp32s3
 nix develop
 ```
 
@@ -160,11 +159,11 @@ cargo install espflash
 
 ## Flashing
 
-1. Connect the ESP32-C6 to your machine via USB.
+1. Connect the ESP32-S3 to your machine via USB.
 2. Flash the firmware:
 
 ```bash
-cd firmware/lager-esp32c6
+cd firmware/lager-esp32s3
 cargo run --release
 ```
 
@@ -432,7 +431,7 @@ ModuleId::Blink => self.blink,
 
 #### 5. Construct it in the firmware
 
-`firmware/lager-esp32c6/src/init.rs`:
+`firmware/lager-esp32s3/src/init.rs`:
 
 ```rust
 pub fn init_blink_module(pin: AnyPin<'_>) -> BlinkModule<Output<'_>> {
@@ -440,7 +439,7 @@ pub fn init_blink_module(pin: AnyPin<'_>) -> BlinkModule<Output<'_>> {
 }
 ```
 
-`firmware/lager-esp32c6/src/main.rs`:
+`firmware/lager-esp32s3/src/main.rs`:
 
 ```rust
 let mut blink_module = init_blink_module(peripherals.GPIO8.into());
