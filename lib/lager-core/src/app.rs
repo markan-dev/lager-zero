@@ -19,14 +19,22 @@ where
     I: Default + Copy,
 {
     #[must_use]
-    pub fn new(storage: S, ui: U, keyboard: KB, timer: T, windows: W) -> Self {
+    pub fn new(
+        mut storage: S,
+        ui: U,
+        keyboard: KB,
+        timer: T,
+        mut windows: W,
+    ) -> Self {
+        let active_window = I::default();
+        windows.get_mut(active_window).open(&mut storage);
         Self {
             storage,
             ui,
             keyboard,
             timer,
             windows,
-            active_window: I::default(),
+            active_window,
         }
     }
 
