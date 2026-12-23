@@ -15,15 +15,9 @@ use esp_hal::gpio::{
 use esp_hal::peripherals::SPI2;
 use esp_hal::spi::master::{Config as SpiConfig, Spi};
 use esp_hal::time::{Instant, Rate};
-use lager::modules::{BaseModule, LedModule};
-use lager::{Key, ModuleId, Time};
-use lager_drivers::{
-    ButtonModuleDetector,
-    KeyMap,
-    MatrixKeyboard,
-    SpiDisplay,
-    SpiStorage,
-};
+use lager::windows::{HomeWindow, LedWindow};
+use lager::{Key, Time};
+use lager_drivers::{KeyMap, MatrixKeyboard, SpiDisplay, SpiStorage};
 use mipidsi::Builder;
 use mipidsi::interface::SpiInterface;
 use mipidsi::models::ST7735s;
@@ -115,22 +109,13 @@ pub fn init_display(
     SpiDisplay::new(display, frame_buf, background_color)
 }
 
-pub fn init_module_detector(
-    pin: AnyPin<'_>,
-) -> ButtonModuleDetector<Input<'_>, ModuleId> {
-    let in_cfg = InputConfig::default().with_pull(Pull::Up);
-    let input_pin = Input::new(pin, in_cfg);
-
-    ButtonModuleDetector::<_, ModuleId>::new(input_pin)
+pub fn init_home_window() -> HomeWindow {
+    HomeWindow::new()
 }
 
-pub fn init_base_module() -> BaseModule {
-    BaseModule::new()
-}
-
-pub fn init_led_module(led_pins: [AnyPin<'_>; 3]) -> LedModule<Output<'_>> {
+pub fn init_led_window(led_pins: [AnyPin<'_>; 3]) -> LedWindow<Output<'_>> {
     let out_cfg = OutputConfig::default();
     let led_pins = led_pins.map(|pin| Output::new(pin, Level::Low, out_cfg));
 
-    LedModule::new(led_pins)
+    LedWindow::new(led_pins)
 }

@@ -1,6 +1,6 @@
-use crate::Module;
+use crate::Window;
 
-pub trait Modules<FB, C> {
+pub trait AppWindows<FB, C> {
     type Id;
     type Key;
 
@@ -8,5 +8,5 @@ pub trait Modules<FB, C> {
     fn get_mut(
         &mut self,
         id: Self::Id,
-    ) -> &mut dyn Module<FB, C, Key = Self::Key>;
+    ) -> &mut dyn Window<FB, C, Key = Self::Key, Id = Self::Id>;
 }

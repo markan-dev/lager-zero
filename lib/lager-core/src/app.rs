@@ -1,71 +1,49 @@
-use crate::{Keyboard, ModuleDetector, Modules, Storage, Timer, Ui};
+use crate::{AppWindows, Keyboard, Storage, Timer, Ui};
 
-pub struct App<S, U, KB, T, M, MD>
-where
-    MD: ModuleDetector,
-{
+pub struct App<S, U, KB, T, W, I> {
     storage: S,
     ui: U,
     keyboard: KB,
     timer: T,
-    modules: M,
-    module_detector: MD,
-    active_module: Option<MD::Id>,
+    windows: W,
+    active_window: I,
 }
 
-impl<S, U, KB, T, M, MD> App<S, U, KB, T, M, MD>
+impl<S, U, KB, T, W, I> App<S, U, KB, T, W, I>
 where
     S: Storage,
     U: Ui,
     KB: Keyboard,
     T: Timer,
-    MD: ModuleDetector,
-    M: Modules<U::FrameBuffer, U::ColorPalette, Id = MD::Id, Key = KB::Key>,
-    MD::Id: PartialEq + Copy,
+    W: AppWindows<U::FrameBuffer, U::ColorPalette, Id = I, Key = KB::Key>,
+    I: Default + Copy,
 {
     #[must_use]
-    pub const fn new(
-        storage: S,
-        ui: U,
-        keyboard: KB,
-        timer: T,
-        module_detector: MD,
-        modules: M,
-    ) -> Self {
+    pub fn new(storage: S, ui: U, keyboard: KB, timer: T, windows: W) -> Self {
         Self {
             storage,
             ui,
             keyboard,
             timer,
-            modules,
-            module_detector,
-            active_module: None,
+            windows,
+            active_window: I::default(),
         }
-    }
-
-    fn update_module(&mut self) -> MD::Id {
-        let id = self.module_detector.detect();
-
-        if self.active_module != Some(id) {
-            if let Some(prev_id) = self.active_module.replace(id) {
-                self.modules.get_mut(prev_id).unmount(&mut self.storage);
-            }
-            self.modules.get_mut(id).mount(&mut self.storage);
-        }
-
-        id
     }
 
     pub fn step(&mut self) {
         let delta = self.timer.elapsed_time();
-        let id = self.update_module();
-        let module = self.modules.get_mut(id);
+        let mut window = self.windows.get_mut(self.active_window);
 
-        if let Some(event) = self.keyboard.poll_event() {
-            module.input(event);
+        if let Some(event) = self.keyboard.poll_event()
+            && let Some(new_id) = window.input(event)
+        {
+            window.close(&mut self.storage);
+            window = self.windows.get_mut(new_id);
+            window.open(&mut self.storage);
+            self.active_window = new_id;
         }
-        module.process(delta);
-        self.ui.render(&module.render());
+        window.process(delta);
+        self.ui.render(&window.render());
     }
 
     pub fn run(mut self) -> ! {

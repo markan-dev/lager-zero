@@ -5,16 +5,16 @@ mod init;
 
 use embedded_graphics::pixelcolor::{Rgb565, WebColors};
 use esp_hal::main;
-use lager::{App, ColorPalette, CommonModules, DeltaTimer, EmbeddedUi, Key};
+use lager::windows::Windows;
+use lager::{App, ColorPalette, DeltaTimer, EmbeddedUi, Key};
 
 use crate::init::{
     DisplayPins,
     Esp32s3Time,
-    init_base_module,
     init_display,
+    init_home_window,
     init_keyboard,
-    init_led_module,
-    init_module_detector,
+    init_led_window,
     init_storage,
 };
 
@@ -68,8 +68,6 @@ fn main() -> ! {
         peripherals.GPIO5.into(),
     ];
 
-    let module_detector_pin = peripherals.GPIO18.into();
-
     let led_pins = [
         peripherals.GPIO3.into(),
         peripherals.GPIO46.into(),
@@ -82,17 +80,15 @@ fn main() -> ! {
     let keyboard = init_keyboard(row_pins, col_pins, keymap);
     let timer = DeltaTimer::new(Esp32s3Time);
 
-    let module_detector = init_module_detector(module_detector_pin);
+    let mut base_window = init_home_window();
+    let mut led_window = init_led_window(led_pins);
 
-    let mut base_module = init_base_module();
-    let mut led_module = init_led_module(led_pins);
-
-    let modules = CommonModules {
-        base: &mut base_module,
-        led: &mut led_module,
+    let windows = Windows {
+        base: &mut base_window,
+        led: &mut led_window,
     };
 
-    let app = App::new(storage, ui, keyboard, timer, module_detector, modules);
+    let app = App::new(storage, ui, keyboard, timer, windows);
 
     app.run()
 }
