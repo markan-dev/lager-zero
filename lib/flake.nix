@@ -30,6 +30,7 @@
           buildInputs = [
             toolchain
             pkgs.espflash
+            pkgs.cargo-nextest
           ];
         };
       }
