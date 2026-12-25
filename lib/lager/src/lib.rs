@@ -7,10 +7,10 @@ pub mod windows;
 
 mod color_palette;
 mod delta_timer;
-mod embedded_graphics_ui;
+mod display_ui;
 mod key;
 
 pub use color_palette::*;
 pub use delta_timer::*;
-pub use embedded_graphics_ui::*;
+pub use display_ui::*;
 pub use key::*;

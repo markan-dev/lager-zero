@@ -6,7 +6,7 @@ mod init;
 use embedded_graphics::pixelcolor::{Rgb565, WebColors};
 use esp_hal::main;
 use lager::windows::Windows;
-use lager::{App, ColorPalette, DeltaTimer, EmbeddedUi, Key};
+use lager::{App, ColorPalette, DeltaTimer, DisplayUi, Key};
 
 use crate::init::{
     DisplayPins,
@@ -76,7 +76,7 @@ fn main() -> ! {
 
     let storage = init_storage();
     let display = init_display(spi_pins, COLOR_PALETTE.background);
-    let ui = EmbeddedUi::new(display, COLOR_PALETTE);
+    let ui = DisplayUi::new(display, COLOR_PALETTE);
     let keyboard = init_keyboard(row_pins, col_pins, keymap);
     let timer = DeltaTimer::new(Esp32s3Time);
 

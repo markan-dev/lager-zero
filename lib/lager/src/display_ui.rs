@@ -1,18 +1,18 @@
 use lager_core::{Display, Ui, Widget};
 
-pub struct EmbeddedUi<D, CP> {
+pub struct DisplayUi<D, CP> {
     display: D,
     palette: CP,
 }
 
-impl<D, CP> EmbeddedUi<D, CP> {
+impl<D, CP> DisplayUi<D, CP> {
     #[must_use]
     pub const fn new(display: D, palette: CP) -> Self {
         Self { display, palette }
     }
 }
 
-impl<D, FB, CP> Ui for EmbeddedUi<D, CP>
+impl<D, FB, CP> Ui for DisplayUi<D, CP>
 where
     D: Display<FrameBuffer = FB>,
 {
